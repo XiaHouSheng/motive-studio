@@ -73,9 +73,11 @@ export function Dialog({
 
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
+      {/* 遮罩带磨砂模糊：遮罩半透明，底下的分隔线（侧栏边线、顶栏下边线）会在特定
+          窗口尺寸下正好接上居中弹窗的边框，连成一条线；模糊后细线被柔化，不再撞线 */}
       <div
         className={cn(
-          "absolute inset-0 bg-black/40",
+          "absolute inset-0 bg-black/40 backdrop-blur-sm",
           closing ? "animate-fade-out" : "animate-fade-in",
         )}
         onClick={requestClose}
