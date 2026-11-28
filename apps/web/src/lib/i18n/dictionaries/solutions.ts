@@ -79,7 +79,6 @@ export const solutionsZh = {
   "steps.editFailed": "保存失败：{message}",
 
   // annotation-item.tsx / annotation-list.tsx
-  "annotations.section.title": "批注",
   "annotations.add": "添加批注",
   "annotations.addPlaceholder": "记下你的理解、疑问或易错点…（Ctrl+Enter 保存）",
   "annotations.edit": "编辑批注",
@@ -252,7 +251,6 @@ export const solutionsEn: Record<keyof typeof solutionsZh, string> = {
   "steps.editFailed": "Failed to save: {message}",
 
   // annotation-item.tsx / annotation-list.tsx
-  "annotations.section.title": "Annotations",
   "annotations.add": "Add annotation",
   "annotations.addPlaceholder": "Note down your understanding, questions, or pitfalls… (Ctrl+Enter to save)",
   "annotations.edit": "Edit annotation",

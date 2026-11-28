@@ -161,6 +161,7 @@ export function SolutionPanel({ workspace }: SolutionPanelProps) {
   const [explanationExtra, setExplanationExtra] = useState("");
   const [editingStep, setEditingStep] = useState<SolutionStep | null>(null);
   const [previewAsset, setPreviewAsset] = useState<QuestionAsset | null>(null);
+  const [questionAddOpen, setQuestionAddOpen] = useState(false);
 
   /** 「挂载到」下拉选项：题目级 + 当前题目的全部步骤 */
   const annotationMoveTargets: AnnotationMoveTarget[] = [
@@ -230,6 +231,16 @@ export function SolutionPanel({ workspace }: SolutionPanelProps) {
         {selectedGroup ? (
           <span className="font-normal tracking-normal normal-case">· {selectedGroup.title}</span>
         ) : null}
+        {/* 题目级添加批注入口：紧贴组名文字之后，点击在题干下方批注区展开输入框 */}
+        <button
+          type="button"
+          onClick={() => setQuestionAddOpen(true)}
+          aria-label={t("annotations.add")}
+          title={t("annotations.add")}
+          className="inline-flex h-5 w-5 items-center justify-center rounded text-ink-faint transition-colors hover:bg-selection hover:text-ink"
+        >
+          <StickyNote size={12} strokeWidth={1.9} />
+        </button>
       </div>
 
       <div key={question.id} className="animate-fade-in">
@@ -271,13 +282,9 @@ export function SolutionPanel({ workspace }: SolutionPanelProps) {
         </div>
       ) : null}
 
-      {/* 题目级批注区：无卡片壳，批注与题干文字齐平（同步骤卡内正文与批注的齐排关系） */}
-      <section className="mt-5 border-t border-line pt-3">
-        <header className="flex items-center gap-1.5 text-[10.5px] font-semibold tracking-[0.1em] text-ink-faint uppercase">
-          <StickyNote size={12} strokeWidth={1.9} />
-          {t("annotations.section.title")}
-        </header>
-        <div className="mt-2">
+      {/* 题目级批注区：无标题无卡片壳，批注与题干文字齐平；空且未在添加时不渲染 */}
+      {questionAnnotations.length > 0 || questionAddOpen ? (
+        <section className="mt-5 border-t border-line pt-3">
           <AnnotationList
             annotations={questionAnnotations}
             moveTargets={annotationMoveTargets}
@@ -285,10 +292,11 @@ export function SolutionPanel({ workspace }: SolutionPanelProps) {
             onUpdate={annotationActions.onUpdate}
             onMoveTo={annotationActions.onMoveTo}
             onDelete={annotationActions.onDelete}
-            entry="box"
+            addOpen={questionAddOpen}
+            onAddOpenChange={setQuestionAddOpen}
           />
-        </div>
-      </section>
+        </section>
+      ) : null}
 
       {/* 元信息与双 Tab 同行：页签靠左，步骤数/更新时间/徽章靠最右 */}
       <div className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-2">
