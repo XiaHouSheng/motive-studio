@@ -12,6 +12,7 @@ import { RemoteAccessStore } from "./services/remote-access-store.js";
 import { UiPreferencesStore } from "./services/settings/ui-preferences-store.js";
 import { createAccessGate } from "./middleware/access-gate.js";
 import { createAppInfoRouter, createAppReleasesRouter } from "./routes/app-info.js";
+import { createAnnotationsRouter } from "./routes/annotations.js";
 import { createBackupRouter } from "./routes/backup.js";
 import { createBootstrapRouter } from "./routes/bootstrap.js";
 import { createExplanationsRouter } from "./routes/explanations.js";
@@ -87,6 +88,7 @@ export function createApp(options: CreateAppOptions = {}) {
   app.use("/api", createSolutionRouter(repository, settingsStore, assetStore, promptSettingsStore, uiPreferencesStore));
   app.use("/api", createStepsRouter(repository, settingsStore, promptSettingsStore, assetStore));
   app.use("/api", createExplanationsRouter(repository, settingsStore, promptSettingsStore));
+  app.use("/api", createAnnotationsRouter(repository));
   app.use("/api", createExportRouter(repository));
   app.use("/api", createBackupRouter(repository, assetStore));
   app.use("/api", createSettingsRouter(settingsStore, promptSettingsStore, uiPreferencesStore, remoteAccessStore, repository, options.frpcManager));

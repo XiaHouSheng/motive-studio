@@ -254,4 +254,21 @@ export const migrations: Migration[] = [
        ) WHERE paper_group_id IS NULL`,
     ],
   },
+  {
+    // 批注：题目级（step_id 为 NULL）与步骤级的人工笔记。
+    // 步骤级批注随步骤删除/重建级联清空，题目级随题目级联删除。
+    version: 10,
+    statements: [
+      `CREATE TABLE annotations (
+        id TEXT PRIMARY KEY,
+        question_id TEXT NOT NULL REFERENCES questions(id) ON DELETE CASCADE,
+        step_id TEXT REFERENCES solution_steps(id) ON DELETE CASCADE,
+        position INTEGER NOT NULL,
+        content TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      )`,
+      `CREATE INDEX idx_annotations_question ON annotations(question_id)`,
+    ],
+  },
 ];

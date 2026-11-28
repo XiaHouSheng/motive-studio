@@ -1,10 +1,12 @@
-import type { Question, SolutionExplanation, SolutionStep } from "@motive/shared";
+import type { Annotation, Question, SolutionExplanation, SolutionStep } from "@motive/shared";
 
 export interface QuestionExportInput {
   groupTitle: string;
   question: Question;
   steps: SolutionStep[];
   explanations: SolutionExplanation[];
+  /** 用户人工批注（含题目级与步骤级）；旧调用方缺省时按空数组处理 */
+  annotations?: Annotation[];
 }
 
 function pad(value: number): string {
@@ -49,11 +51,25 @@ export function buildPaperFilename(paperTitle: string): string {
   return sanitizeFilename(`试卷详解-${paperTitle}.md`);
 }
 
+/** 批注渲染为引用块：首行带「批注：」标签，多行内容逐行续写 */
+function renderAnnotationLines(annotation: Annotation): string[] {
+  const rows = annotation.content.trim().split("\n");
+  return rows.map((row, index) => (index === 0 ? `> 批注：${row}` : `> ${row}`));
+}
+
 /** 渲染题目详解与分步题解两个小节，heading 层级由调用方决定 */
 function renderQuestionSections(input: QuestionExportInput, level: number): string[] {
   const section = "#".repeat(level);
   const entry = "#".repeat(level + 1);
   const lines: string[] = [];
+  const annotations = input.annotations ?? [];
+  const annotationsByStep = new Map<string, Annotation[]>();
+  for (const annotation of annotations) {
+    if (!annotation.stepId) continue;
+    const list = annotationsByStep.get(annotation.stepId) ?? [];
+    list.push(annotation);
+    annotationsByStep.set(annotation.stepId, list);
+  }
 
   const explanations = input.explanations.filter(
     (explanation) => explanation.status === "completed" && explanation.content.trim().length > 0,
@@ -86,9 +102,22 @@ function renderQuestionSections(input: QuestionExportInput, level: number): stri
         step.content.trim(),
         "",
       );
+      const stepAnnotations = annotationsByStep.get(step.id) ?? [];
+      for (const annotation of stepAnnotations) {
+        lines.push(...renderAnnotationLines(annotation), "");
+      }
     });
   }
 
+  return lines;
+}
+
+/** 题目级批注引用块，追加在题干之后 */
+function renderQuestionAnnotations(input: QuestionExportInput): string[] {
+  const lines: string[] = [];
+  for (const annotation of (input.annotations ?? []).filter((item) => !item.stepId)) {
+    lines.push(...renderAnnotationLines(annotation), "");
+  }
   return lines;
 }
 
@@ -105,6 +134,7 @@ export function buildQuestionMarkdown(
     "",
     input.question.content.trim(),
     "",
+    ...renderQuestionAnnotations(input),
     ...renderQuestionSections(input, 2),
   ];
 
@@ -133,6 +163,7 @@ export function buildGroupMarkdown(
         "",
         input.question.content.trim(),
         "",
+        ...renderQuestionAnnotations(input),
         ...renderQuestionSections(input, 3),
       );
     });

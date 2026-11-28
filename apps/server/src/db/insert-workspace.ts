@@ -148,4 +148,21 @@ export function insertWorkspaceData(db: DatabaseSync, data: WorkspaceData): void
       explanationTurnStmt.run(explanation.id, turnId);
     }
   }
+
+  // 批注：旧备份没有该字段时视为无批注
+  const annotationStmt = db.prepare(
+    `INSERT INTO annotations (id, question_id, step_id, position, content, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+  );
+  for (const annotation of data.annotations ?? []) {
+    annotationStmt.run(
+      annotation.id,
+      annotation.questionId,
+      annotation.stepId ?? null,
+      annotation.position,
+      annotation.content,
+      annotation.createdAt,
+      annotation.updatedAt,
+    );
+  }
 }

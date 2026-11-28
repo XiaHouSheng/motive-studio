@@ -1,4 +1,5 @@
 import type {
+  Annotation,
   ConversationTurn,
   ID,
   PaperGroup,
@@ -20,6 +21,8 @@ export interface WorkspaceData {
   turns: ConversationTurn[];
   tags: TurnStepTag[];
   explanations: SolutionExplanation[];
+  /** 用户人工批注（题目级 + 步骤级）；旧备份无此字段 */
+  annotations?: Annotation[];
 }
 
 export interface BackupImage {

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import type {
+  Annotation,
   BackupPayload,
   ConversationTurn,
   ConversationView,
@@ -183,6 +184,16 @@ interface RevisionRow {
   created_by: string;
 }
 
+interface AnnotationRow {
+  id: string;
+  question_id: string;
+  step_id: string | null;
+  position: number;
+  content: string;
+  created_at: number;
+  updated_at: number;
+}
+
 export interface QuestionPatch {
   content?: string;
   groupId?: string;
@@ -198,6 +209,13 @@ export interface StepPatch {
   title?: string;
   content?: string;
   order?: number;
+}
+
+/** 批注更新：content 编辑；stepId/position 用于跨挂载目标移动与列表内排序 */
+export interface AnnotationPatch {
+  content?: string;
+  stepId?: string | null;
+  position?: number;
 }
 
 export interface ExplanationInput {
@@ -242,6 +260,7 @@ export interface QuestionExportData {
   question: Question;
   steps: SolutionStep[];
   explanations: SolutionExplanation[];
+  annotations: Annotation[];
 }
 
 export interface GroupExportData {
@@ -397,6 +416,18 @@ function toRevision(row: RevisionRow): SolutionRevision {
   };
 }
 
+function toAnnotation(row: AnnotationRow): Annotation {
+  return {
+    id: row.id,
+    questionId: row.question_id,
+    stepId: row.step_id,
+    position: row.position,
+    content: row.content,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
 export class WorkspaceRepository {
   private readonly db: DatabaseSync;
 
@@ -432,6 +463,11 @@ export class WorkspaceRepository {
     const explanationTurnRows = this.db
       .prepare("SELECT explanation_id, turn_id FROM explanation_turns ORDER BY rowid")
       .all() as unknown as Array<{ explanation_id: string; turn_id: string }>;
+    const annotationRows = this.db
+      .prepare(
+        "SELECT * FROM annotations ORDER BY question_id, step_id, position, created_at",
+      )
+      .all() as unknown as AnnotationRow[];
     const questionAssetRows = this.db
       .prepare(
         `SELECT links.question_id, assets.id, assets.mime_type, assets.file_size,
@@ -502,6 +538,7 @@ export class WorkspaceRepository {
       explanations: explanationRows.map((row) =>
         toExplanation(row, turnIdsByExplanation.get(row.id) ?? []),
       ),
+      annotations: annotationRows.map(toAnnotation),
     };
   }
 
@@ -1256,6 +1293,87 @@ export class WorkspaceRepository {
     this.db.prepare("DELETE FROM solution_explanations WHERE id = ?").run(explanationId);
   }
 
+  // ---------- 批注 ----------
+
+  createAnnotation(questionId: string, content: string, stepId: string | null): Annotation {
+    this.requireQuestion(questionId);
+    this.requireAnnotationParent(questionId, stepId);
+
+    const now = Date.now();
+    const id = randomUUID();
+    const { next } = this.db
+      .prepare(
+        `SELECT COALESCE(MAX(position), -1) + 1 AS next FROM annotations
+         WHERE question_id = ? AND step_id IS ?`,
+      )
+      .get(questionId, stepId) as { next: number };
+
+    this.db
+      .prepare(
+        `INSERT INTO annotations (id, question_id, step_id, position, content, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(id, questionId, stepId, next, content, now, now);
+
+    return { id, questionId, stepId, position: next, content, createdAt: now, updatedAt: now };
+  }
+
+  updateAnnotation(annotationId: string, patch: AnnotationPatch): Annotation {
+    const row = this.requireAnnotation(annotationId);
+    const content = patch.content !== undefined ? patch.content : row.content;
+    // stepId 未提供时保持原挂载目标；提供（含 null）即视为移动
+    const targetStepId = patch.stepId !== undefined ? patch.stepId : row.step_id;
+    const moving = patch.stepId !== undefined || patch.position !== undefined;
+    if (patch.stepId !== undefined) {
+      this.requireAnnotationParent(row.question_id, targetStepId);
+    }
+
+    const now = Date.now();
+
+    if (!moving) {
+      this.db
+        .prepare("UPDATE annotations SET content = ?, updated_at = ? WHERE id = ?")
+        .run(content, now, annotationId);
+      return toAnnotation({ ...row, content, updated_at: now });
+    }
+
+    return withTransaction(this.db, () => {
+      // 换挂载目标时先压实源列表的 position
+      if (targetStepId !== row.step_id) {
+        this.renumberAnnotations(row.question_id, row.step_id);
+      }
+
+      const others = this.listAnnotationsOfParent(row.question_id, targetStepId).filter(
+        (item) => item.id !== annotationId,
+      );
+      const requested = patch.position ?? row.position;
+      // clamp 到 [0, others.length]：越界一律视为追加到末尾
+      const insertAt = Math.min(Math.max(requested, 0), others.length);
+
+      this.db
+        .prepare("UPDATE annotations SET step_id = ?, position = ?, updated_at = ? WHERE id = ?")
+        .run(targetStepId, insertAt, now, annotationId);
+
+      const assign = this.db.prepare("UPDATE annotations SET position = ? WHERE id = ?");
+      let offset = 0;
+      for (const item of others) {
+        if (offset === insertAt) offset += 1;
+        assign.run(offset, item.id);
+        offset += 1;
+      }
+
+      return toAnnotation(this.requireAnnotation(annotationId));
+    });
+  }
+
+  deleteAnnotation(annotationId: string): void {
+    const row = this.requireAnnotation(annotationId);
+    withTransaction(this.db, () => {
+      this.db.prepare("DELETE FROM annotations WHERE id = ?").run(annotationId);
+      this.renumberAnnotations(row.question_id, row.step_id);
+    });
+  }
+
   getQuestionExport(questionId: string): QuestionExportData {
     const row = this.requireQuestion(questionId);
     const groupRow = this.db
@@ -1317,6 +1435,11 @@ export class WorkspaceRepository {
          ORDER BY turns.rowid`,
       )
       .all(row.id) as unknown as Array<{ explanation_id: string; turn_id: string }>;
+    const annotationRows = this.db
+      .prepare(
+        "SELECT * FROM annotations WHERE question_id = ? ORDER BY step_id, position, created_at",
+      )
+      .all(row.id) as unknown as AnnotationRow[];
 
     const turnIdsByExplanation = new Map<string, string[]>();
     for (const turnRow of turnRows) {
@@ -1336,6 +1459,7 @@ export class WorkspaceRepository {
       explanations: explanationRows.map((explanation) =>
         toExplanation(explanation, turnIdsByExplanation.get(explanation.id) ?? []),
       ),
+      annotations: annotationRows.map(toAnnotation),
     };
   }
 
@@ -1353,6 +1477,7 @@ export class WorkspaceRepository {
         DELETE FROM solution_explanations;
         DELETE FROM solution_revisions;
         DELETE FROM solution_steps;
+        DELETE FROM annotations;
         DELETE FROM question_assets;
         DELETE FROM assets;
         DELETE FROM questions;
@@ -1688,5 +1813,41 @@ export class WorkspaceRepository {
       .get(stepId) as unknown as StepRow | undefined;
     if (!row) throw new HttpError(404, "NOT_FOUND", "步骤不存在");
     return row;
+  }
+
+  private requireAnnotation(annotationId: string): AnnotationRow {
+    const row = this.db
+      .prepare("SELECT * FROM annotations WHERE id = ?")
+      .get(annotationId) as unknown as AnnotationRow | undefined;
+    if (!row) throw new HttpError(404, "NOT_FOUND", "批注不存在");
+    return row;
+  }
+
+  /** 校验批注挂载目标：stepId 为 null 表示题目级；否则必须是该题目下的步骤 */
+  private requireAnnotationParent(questionId: string, stepId: string | null): void {
+    if (stepId === null) return;
+    const step = this.requireStep(stepId);
+    if (step.question_id !== questionId) {
+      throw new HttpError(400, "INVALID_PARAM", "步骤不属于当前题目");
+    }
+  }
+
+  private listAnnotationsOfParent(questionId: string, stepId: string | null): AnnotationRow[] {
+    return this.db
+      .prepare(
+        `SELECT * FROM annotations
+         WHERE question_id = ? AND step_id IS ?
+         ORDER BY position, created_at`,
+      )
+      .all(questionId, stepId) as unknown as AnnotationRow[];
+  }
+
+  /** 把某挂载目标下的批注按现有顺序压实为 0..n-1 */
+  private renumberAnnotations(questionId: string, stepId: string | null): void {
+    const rows = this.listAnnotationsOfParent(questionId, stepId);
+    const assign = this.db.prepare("UPDATE annotations SET position = ? WHERE id = ?");
+    rows.forEach((row, index) => {
+      if (row.position !== index) assign.run(index, row.id);
+    });
   }
 }

@@ -51,6 +51,22 @@ export interface SolutionStep {
   updatedAt: number;
 }
 
+/**
+ * 用户人工批注：题目级（stepId 为 null）或步骤级。
+ * 纯人工笔记层，不进入任何 AI 上下文；步骤级批注随步骤删除/重建级联清空。
+ */
+export interface Annotation {
+  id: ID;
+  questionId: ID;
+  /** 挂载的步骤；null 表示挂在题目上 */
+  stepId: ID | null;
+  /** 同一挂载目标内从 0 递增的顺序 */
+  position: number;
+  content: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface SolutionStepDraft {
   title: string;
   content: string;
