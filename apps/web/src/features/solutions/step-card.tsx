@@ -17,7 +17,6 @@ export interface StepAnnotationActions {
   onCreate: (content: string, stepId: string | null) => Promise<string | null>;
   onUpdate: (id: string, content: string) => Promise<string | null>;
   onMoveTo: (id: string, stepId: string | null) => Promise<string | null>;
-  onReorder: (id: string, position: number) => Promise<string | null>;
   onDelete: (id: string) => Promise<string | null>;
 }
 
@@ -118,7 +117,6 @@ export function StepCard({
             onCreate={(content) => annotationActions.onCreate(content, step.id)}
             onUpdate={annotationActions.onUpdate}
             onMoveTo={annotationActions.onMoveTo}
-            onReorder={annotationActions.onReorder}
             onDelete={annotationActions.onDelete}
             entry="none"
           />

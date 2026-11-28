@@ -91,7 +91,6 @@ export const solutionsZh = {
   "annotations.moveTo": "挂载到",
   "annotations.targetQuestion": "题目级",
   "annotations.targetStep": "第 {order} 步：{title}",
-  "annotations.reorderAria": "拖动排序批注",
 
   // revision-history-dialog.tsx
   "revisions.title": "题解版本历史",
@@ -265,7 +264,6 @@ export const solutionsEn: Record<keyof typeof solutionsZh, string> = {
   "annotations.moveTo": "Attach to",
   "annotations.targetQuestion": "Question level",
   "annotations.targetStep": "Step {order}: {title}",
-  "annotations.reorderAria": "Drag to reorder annotations",
 
   // revision-history-dialog.tsx
   "revisions.title": "Solution version history",

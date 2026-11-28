@@ -186,7 +186,6 @@ export function SolutionPanel({ workspace }: SolutionPanelProps) {
     onCreate: (content, stepId) => createAnnotation({ content, stepId }),
     onUpdate: (id, content) => updateAnnotation(id, { content }),
     onMoveTo: moveAnnotationTo,
-    onReorder: (id, position) => updateAnnotation(id, { position }),
     onDelete: deleteAnnotation,
   };
 
@@ -285,7 +284,6 @@ export function SolutionPanel({ workspace }: SolutionPanelProps) {
             onCreate={(content) => createAnnotation({ content, stepId: null })}
             onUpdate={annotationActions.onUpdate}
             onMoveTo={annotationActions.onMoveTo}
-            onReorder={annotationActions.onReorder}
             onDelete={annotationActions.onDelete}
             entry="box"
           />
