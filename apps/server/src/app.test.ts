@@ -185,6 +185,23 @@ describe("Motive Studio 数据层", () => {
     );
   });
 
+  it("讨论附图上限保持 4 张，超出返回 400", async () => {
+    const response = await call<{ message?: string }>(
+      running,
+      "POST",
+      "/api/steps/s-quad-2/messages/stream",
+      {
+        userMessage: "看图提问",
+        images: Array.from({ length: 5 }, () => ({
+          mediaType: "image/png",
+          data: "iVBORw0KGgo=",
+        })),
+      },
+    );
+    expect(response.status).toBe(400);
+    expect(response.body.message).toContain("4 张");
+  });
+
   it("调整步骤序号不会触发唯一约束冲突", async () => {
     const before = await call<WorkspaceData>(running, "GET", "/api/bootstrap");
     const quadSteps = before.body.steps

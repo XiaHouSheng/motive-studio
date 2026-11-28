@@ -1,7 +1,10 @@
 import type { ImportImage } from "../services/ai/image-import-generator.js";
 import { HttpError } from "../http-error.js";
 
-export const MAX_IMAGES = 4;
+/** 讨论消息附图上限：多轮上下文体积考虑，保持较小 */
+export const MAX_CHAT_IMAGES = 4;
+/** 题目图片导入/解析与原图上传上限：超过 9 张由客户端提醒识别质量 */
+export const MAX_PARSE_IMAGES = 20;
 export const MAX_IMAGE_BYTES = 6 * 1024 * 1024;
 export const SUPPORTED_MEDIA_TYPES = ["image/png", "image/jpeg", "image/webp"];
 export const MAX_EXTRA_PROMPT_LENGTH = 2000;
@@ -29,20 +32,23 @@ export function readExtraPrompt(body: Record<string, unknown>): string | undefin
 }
 
 /**
- * 讨论消息的可选附图：未提供 images 字段返回空数组，提供则按上传规则全量校验。
+ * 讨论消息的可选附图：未提供 images 字段返回空数组，提供则按讨论附图上限校验。
  */
 export function readOptionalImages(body: Record<string, unknown>): ImportImage[] {
   if (body.images === undefined || body.images === null) return [];
-  return readImages(body);
+  return readImages(body, MAX_CHAT_IMAGES);
 }
 
-export function readImages(body: Record<string, unknown>): ImportImage[] {
+export function readImages(
+  body: Record<string, unknown>,
+  maxImages: number = MAX_PARSE_IMAGES,
+): ImportImage[] {
   const rawImages = body.images;
   if (!Array.isArray(rawImages) || rawImages.length === 0) {
     throw new HttpError(400, "INVALID_FIELD", "请至少提供一张图片");
   }
-  if (rawImages.length > MAX_IMAGES) {
-    throw new HttpError(400, "INVALID_FIELD", `单次最多上传 ${MAX_IMAGES} 张图片`);
+  if (rawImages.length > maxImages) {
+    throw new HttpError(400, "INVALID_FIELD", `单次最多上传 ${maxImages} 张图片`);
   }
 
   return rawImages.map((item, index) => {

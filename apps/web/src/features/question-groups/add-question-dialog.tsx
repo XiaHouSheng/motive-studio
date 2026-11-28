@@ -19,7 +19,9 @@ import { useT } from "@/lib/i18n/use-i18n";
 import type { DictionaryKey } from "@/lib/i18n/zh-CN";
 import { cn } from "@/lib/utils";
 
-const MAX_IMAGES = 4;
+const MAX_IMAGES = 20;
+/** 图片张数软提醒阈值：超过时提示可能影响识别质量（不阻断） */
+const IMAGE_COUNT_WARN_THRESHOLD = 9;
 const MAX_EDGE = 1600;
 const MAX_IMAGE_BYTES = 6 * 1024 * 1024;
 const MAX_PDF_BYTES = 20 * 1024 * 1024;
@@ -414,7 +416,9 @@ export function AddQuestionDialog({ workspace }: AddQuestionDialogProps) {
       const end = Math.min(Math.max(start, endInput), loaded.numPages);
 
       const rendered: PreparedImage[] = [];
-      for (let pageNumber = start; pageNumber <= end; pageNumber++) {
+      // 渲染页数受单次导入图片上限约束：超出部分忽略并提醒
+      const renderEnd = Math.min(end, start + MAX_IMAGES - 1);
+      for (let pageNumber = start; pageNumber <= renderEnd; pageNumber++) {
         const page = await loaded.getPage(pageNumber);
         const base = page.getViewport({ scale: 1 });
         const scale = Math.min(3, Math.max(1, 1400 / Math.max(base.width, base.height)));
@@ -433,6 +437,9 @@ export function AddQuestionDialog({ workspace }: AddQuestionDialogProps) {
       setImages(rendered);
       setDrafts([]);
       setTab("image");
+      if (end > renderEnd) {
+        setLocalError(t("import.maxImagesIgnored", { count: MAX_IMAGES }));
+      }
     } catch (renderError) {
       setLocalError(
         renderError instanceof Error ? renderError.message : t("import.pdfRenderFailed"),
@@ -626,6 +633,13 @@ export function AddQuestionDialog({ workspace }: AddQuestionDialogProps) {
                     </p>
                   </div>
                 ))}
+              </div>
+            ) : null}
+
+            {images.length > IMAGE_COUNT_WARN_THRESHOLD ? (
+              <div className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-[11.5px] leading-relaxed text-warning">
+                <AlertCircle size={13} className="mt-0.5 shrink-0" />
+                <span>{t("import.imageCountWarning", { count: images.length })}</span>
               </div>
             ) : null}
 

@@ -263,7 +263,8 @@ export function renderMobilePage(): string {
 <script>
 (function () {
   'use strict';
-  var MAX_IMAGES = 4;
+  var MAX_IMAGES = 20;
+    var IMAGE_COUNT_WARN_THRESHOLD = 9;
   var MAX_EDGE = 1600;
   var MAX_BYTES = 4 * 1024 * 1024;
   var CROP_MIN = 48;
@@ -401,7 +402,11 @@ export function renderMobilePage(): string {
     });
     el('btn-extract').disabled = state.images.length === 0;
     el('pick-row').classList.toggle('hidden', state.images.length >= MAX_IMAGES);
-    el('count-hint').textContent = '已选 ' + state.images.length + ' / ' + MAX_IMAGES + ' 张，点击缩略图可裁剪';
+    var hint = '已选 ' + state.images.length + ' / ' + MAX_IMAGES + ' 张，点击缩略图可裁剪';
+    if (state.images.length > IMAGE_COUNT_WARN_THRESHOLD) {
+      hint += '；超过 9 张可能影响识别质量与速度，建议分批导入';
+    }
+    el('count-hint').textContent = hint;
   }
 
   function applyTargetMode(useNew) {

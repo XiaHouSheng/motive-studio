@@ -273,12 +273,27 @@ describe("题组按图片导入", () => {
     });
     expect(wrongType.status).toBe(400);
 
-    const tooMany = await importImages(app, {
+    // 解析上限放宽到 20：旧的 5 张（曾超 4 张上限）现在可通过
+    const five = await importImages(app, {
       images: Array.from({ length: 5 }, () => IMAGE),
     });
-    expect(tooMany.status).toBe(400);
+    expect(five.status).toBe(200);
 
-    expect(upstream.bodies).toHaveLength(0);
+    // 20 张恰好在上限内
+    const twenty = await importImages(app, {
+      images: Array.from({ length: 20 }, () => IMAGE),
+    });
+    expect(twenty.status).toBe(200);
+
+    // 超过解析上限仍拒绝
+    const tooMany = await importImages(app, {
+      images: Array.from({ length: 21 }, () => IMAGE),
+    });
+    expect(tooMany.status).toBe(400);
+    expect((await tooMany.json()).message).toContain("20");
+
+    // 到达模型的只有通过校验的两次请求（5 张与 20 张）
+    expect(upstream.bodies).toHaveLength(2);
   });
 
   it("模型连续返回无效结果时返回 502 且不写库", async () => {

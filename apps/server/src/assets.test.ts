@@ -150,14 +150,22 @@ describe("题目图片资源", () => {
     const unsupported = await upload(app, question.id, [{ mediaType: "image/gif", data: png(3).data }]);
     expect(unsupported.status).toBe(400);
 
-    const tooMany = await upload(
+    // 原图上传上限已放宽到 20：旧的 5 张（曾超 4 张上限）现在可通过
+    const five = await upload(
       app,
       question.id,
       Array.from({ length: 5 }, (_, index) => png(10 + index)),
     );
+    expect(five.status).toBe(201);
+
+    const tooMany = await upload(
+      app,
+      question.id,
+      Array.from({ length: 21 }, (_, index) => png(10 + index)),
+    );
     expect(tooMany.status).toBe(400);
 
-    expect(storedFiles(app)).toHaveLength(0);
+    expect(storedFiles(app)).toHaveLength(5);
   });
 
   it("删除关联后清理无引用的磁盘文件", async () => {
