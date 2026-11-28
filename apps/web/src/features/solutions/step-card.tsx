@@ -1,9 +1,14 @@
-import { MessageCircle, MessageSquarePlus, Pencil } from "lucide-react";
+import { useRef } from "react";
+import { MessageCircle, MessageSquarePlus, Pencil, StickyNote } from "lucide-react";
 import type { Annotation, SolutionStep } from "@motive/shared";
 import { Markdown } from "@/components/shared/markdown";
 import { useT } from "@/lib/i18n/use-i18n";
 import { cn } from "@/lib/utils";
-import { AnnotationList, type AnnotationMoveTarget } from "./annotation-list";
+import {
+  AnnotationList,
+  type AnnotationListHandle,
+  type AnnotationMoveTarget,
+} from "./annotation-list";
 
 /** 步骤卡内批注区的回调集合：由 solution-panel 按当前题目组装 */
 export interface StepAnnotationActions {
@@ -36,6 +41,7 @@ export function StepCard({
   onEdit,
 }: StepCardProps) {
   const t = useT();
+  const annotationListRef = useRef<AnnotationListHandle>(null);
 
   return (
     <article
@@ -73,6 +79,17 @@ export function StepCard({
             <Pencil size={13} strokeWidth={1.9} />
           </button>
 
+          {/* 添加批注入口：位于编辑步骤与进入讨论之间，点击在批注列表末尾展开输入框 */}
+          <button
+            type="button"
+            onClick={() => annotationListRef.current?.openAdd()}
+            aria-label={t("annotations.add")}
+            title={t("annotations.add")}
+            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-ink-soft opacity-100 transition-colors hover:bg-selection hover:text-ink md:opacity-0 md:group-hover/step:opacity-100 md:focus-visible:opacity-100"
+          >
+            <StickyNote size={13} strokeWidth={1.9} />
+          </button>
+
           <button
             type="button"
             onClick={() => onDiscuss(step.id)}
@@ -92,9 +109,10 @@ export function StepCard({
       <div className="px-4 pb-3.5">
         <Markdown content={step.content} className="md-compact" />
 
-        {/* 批注追加在步骤内容下方；无批注时仅 hover 显形「添加批注」入口 */}
+        {/* 批注追加在步骤内容下方；添加入口在标题行，无批注时列表区域不占位 */}
         <div className={annotations.length > 0 ? "mt-2.5 border-t border-line pt-2.5" : "mt-1"}>
           <AnnotationList
+            ref={annotationListRef}
             annotations={annotations}
             moveTargets={annotationActions.moveTargets}
             onCreate={(content) => annotationActions.onCreate(content, step.id)}
@@ -102,8 +120,7 @@ export function StepCard({
             onMoveTo={annotationActions.onMoveTo}
             onReorder={annotationActions.onReorder}
             onDelete={annotationActions.onDelete}
-            emptyEntry="ghost"
-            ghostEntryClassName="md:opacity-0 md:group-hover/step:opacity-100 md:focus-visible:opacity-100"
+            entry="none"
           />
         </div>
 

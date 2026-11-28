@@ -287,7 +287,7 @@ export function SolutionPanel({ workspace }: SolutionPanelProps) {
             onMoveTo={annotationActions.onMoveTo}
             onReorder={annotationActions.onReorder}
             onDelete={annotationActions.onDelete}
-            emptyEntry="box"
+            entry="box"
           />
         </div>
       </section>
