@@ -83,13 +83,13 @@ export function AnnotationItem({
     <div
       onClick={handleItemClick}
       className={cn(
-        "cursor-text rounded-md py-0.5 transition-colors hover:bg-elevated/60",
+        "animate-rise cursor-text rounded-md py-0.5 transition-colors hover:bg-elevated/60",
       )}
     >
       <div className="flex items-start gap-1.5">
         <div className="min-w-0 flex-1">
           {editing ? (
-            <div>
+            <div className="animate-fade-in">
               <textarea
                 autoFocus
                 value={draft}

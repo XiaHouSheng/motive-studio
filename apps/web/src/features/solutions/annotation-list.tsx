@@ -2,7 +2,11 @@ import { forwardRef, useCallback, useImperativeHandle, useState } from "react";
 import { StickyNote } from "lucide-react";
 import type { Annotation } from "@motive/shared";
 import { useT } from "@/lib/i18n/use-i18n";
+import { cn } from "@/lib/utils";
 import { AnnotationItem, type AnnotationMoveTarget } from "./annotation-item";
+
+/** 删除退场过渡（.annotation-collapse 的 grid-rows 折叠）结束后再卸载节点 */
+const REMOVE_EXIT_MS = 220;
 
 export type { AnnotationMoveTarget } from "./annotation-item";
 
@@ -51,6 +55,8 @@ export const AnnotationList = forwardRef<AnnotationListHandle, AnnotationListPro
     const [addError, setAddError] = useState<string | null>(null);
     const [actionError, setActionError] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
+    /** 正在播放删除退场动画的批注：过渡结束后才真正卸载 */
+    const [removingIds, setRemovingIds] = useState<ReadonlySet<string>>(new Set());
 
     const openAdd = useCallback(() => {
       setAdding(true);
@@ -64,7 +70,16 @@ export const AnnotationList = forwardRef<AnnotationListHandle, AnnotationListPro
     };
 
     const handleDelete = (id: string) => {
-      void onDelete(id).then((failure) => setActionError(failure));
+      // 先播放折叠退场，过渡结束再调删除接口并卸载
+      setRemovingIds((prev) => new Set(prev).add(id));
+      window.setTimeout(() => {
+        setRemovingIds((prev) => {
+          const next = new Set(prev);
+          next.delete(id);
+          return next;
+        });
+        void onDelete(id).then((failure) => setActionError(failure));
+      }, REMOVE_EXIT_MS);
     };
 
     const submitAdd = async () => {
@@ -97,18 +112,25 @@ export const AnnotationList = forwardRef<AnnotationListHandle, AnnotationListPro
     return (
       <div className="space-y-1.5">
         {annotations.map((annotation) => (
-          <AnnotationItem
+          <div
             key={annotation.id}
-            annotation={annotation}
-            moveTargets={moveTargets}
-            onUpdate={(content) => onUpdate(annotation.id, content)}
-            onMoveTo={(stepId) => handleMoveTo(annotation.id, stepId)}
-            onDelete={() => handleDelete(annotation.id)}
-          />
+            className={cn(
+              "annotation-collapse",
+              removingIds.has(annotation.id) && "is-removing",
+            )}
+          >
+            <AnnotationItem
+              annotation={annotation}
+              moveTargets={moveTargets}
+              onUpdate={(content) => onUpdate(annotation.id, content)}
+              onMoveTo={(stepId) => handleMoveTo(annotation.id, stepId)}
+              onDelete={() => handleDelete(annotation.id)}
+            />
+          </div>
         ))}
 
         {adding ? (
-          <div className="rounded-lg border border-line bg-field/60 px-2.5 py-2">
+          <div className="animate-fade-in rounded-lg border border-line bg-field/60 px-2.5 py-2">
             <textarea
               autoFocus
               value={draft}
