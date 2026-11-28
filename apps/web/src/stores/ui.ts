@@ -44,6 +44,25 @@ function readStoredFlag(key: string): boolean {
   }
 }
 
+function readStoredId(key: string): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.localStorage.getItem(STORAGE_PREFIX + key);
+  } catch {
+    return null;
+  }
+}
+
+function persistId(key: string, value: string | null) {
+  if (typeof window === "undefined") return;
+  try {
+    if (value) window.localStorage.setItem(STORAGE_PREFIX + key, value);
+    else window.localStorage.removeItem(STORAGE_PREFIX + key);
+  } catch {
+    // 持久化失败时静默忽略，选择仍会在当前会话生效
+  }
+}
+
 function persistFlag(key: string, value: boolean) {
   if (typeof window === "undefined") return;
   try {
@@ -92,9 +111,11 @@ interface UiState {
 }
 
 export const useUiStore = create<UiState>((set) => ({
-  selectedGroupId: null,
-  selectedPaperGroupId: null,
-  selectedQuestionId: null,
+  // 上次浏览位置从 localStorage 恢复：记录关闭前正在看的题组/试卷分组/题目，
+  // 失效项（已删除/已移动）由 use-workspace 的选择恢复逻辑回落到可用项
+  selectedGroupId: readStoredId("selectedGroupId"),
+  selectedPaperGroupId: readStoredId("selectedPaperGroupId"),
+  selectedQuestionId: readStoredId("selectedQuestionId"),
   activeStepId: null,
   solutionView: "steps",
   sidebarCollapsed: false,
@@ -181,3 +202,16 @@ export const useUiStore = create<UiState>((set) => ({
   openSettings: () => set({ settingsOpen: true }),
   closeSettings: () => set({ settingsOpen: false }),
 }));
+
+// 浏览位置变化时同步 localStorage，下次启动恢复到上次正在看的题目
+useUiStore.subscribe((state, prev) => {
+  if (state.selectedGroupId !== prev.selectedGroupId) {
+    persistId("selectedGroupId", state.selectedGroupId);
+  }
+  if (state.selectedPaperGroupId !== prev.selectedPaperGroupId) {
+    persistId("selectedPaperGroupId", state.selectedPaperGroupId);
+  }
+  if (state.selectedQuestionId !== prev.selectedQuestionId) {
+    persistId("selectedQuestionId", state.selectedQuestionId);
+  }
+});
