@@ -186,6 +186,16 @@ describe("批注", () => {
     expect(back.body.position).toBe(0);
   });
 
+  it("显式 stepId null 创建题目级批注（前端固定发送 null）", async () => {
+    const created = await call<Annotation>(running, "POST", "/api/questions/q-quad/annotations", {
+      content: "题目级",
+      stepId: null,
+    });
+    expect(created.status).toBe(201);
+    expect(created.body.stepId).toBeNull();
+    expect(created.body.position).toBe(0);
+  });
+
   it("非法输入返回 400", async () => {
     const missingContent = await call(running, "POST", "/api/questions/q-quad/annotations", {});
     expect(missingContent.status).toBe(400);

@@ -50,9 +50,12 @@ export function WorkspaceShell({ workspace, onCheckUpdate }: WorkspaceShellProps
       workspace.explanations
         .map((explanation) => `${explanation.id}:${explanation.status}:${explanation.content.length}`)
         .join(","),
+      workspace.annotations
+        .map((annotation) => `${annotation.id}:${annotation.updatedAt}:${annotation.position}`)
+        .join(","),
       solutionView,
     ].join("|");
-  }, [workspace.question, workspace.steps, workspace.explanations, solutionView]);
+  }, [workspace.question, workspace.steps, workspace.explanations, workspace.annotations, solutionView]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {

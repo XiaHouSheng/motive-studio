@@ -55,6 +55,8 @@ export const solutionsZh = {
   "solution.confirm.title": "重新生成题解？",
   "solution.confirm.description":
     "将覆盖当前 {count} 个步骤，并删除这些步骤下的全部讨论记录，此操作不可撤销。",
+  "solution.confirm.withAnnotations":
+    "将覆盖当前 {count} 个步骤，并删除这些步骤下的 {annotationCount} 条批注与全部讨论记录，此操作不可撤销。",
   "solution.confirm.action": "确认重新生成",
   "solution.confirm.body": "生成过程会调用当前配置的模型，完成后正式题解将被新步骤替换。",
   "solution.extraRequirement.label": "补充要求（可选）",
@@ -76,6 +78,19 @@ export const solutionsZh = {
   "steps.saving": "正在保存…",
   "steps.editFailed": "保存失败：{message}",
 
+  // annotation-item.tsx / annotation-list.tsx
+  "annotations.section.title": "批注",
+  "annotations.add": "添加批注",
+  "annotations.addPlaceholder": "记下你的理解、疑问或易错点…（Ctrl+Enter 保存）",
+  "annotations.edit": "编辑批注",
+  "annotations.delete": "删除批注",
+  "annotations.save": "保存",
+  "annotations.cancel": "取消",
+  "annotations.moveTo": "挂载到",
+  "annotations.targetQuestion": "题目级",
+  "annotations.targetStep": "第 {order} 步：{title}",
+  "annotations.reorderAria": "拖动排序批注",
+
   // revision-history-dialog.tsx
   "revisions.title": "题解版本历史",
   "revisions.description": "每次生成、手动编辑或恢复都会保存一个版本快照。",
@@ -90,6 +105,8 @@ export const solutionsZh = {
   "revisions.restoring": "正在恢复…",
   "revisions.restoreWarning":
     "恢复会用该版本重建题目步骤，并写入一个「手动调整」版本；该题下已建立的讨论会随旧步骤一并移除。",
+  "revisions.restoreWarningWithAnnotations":
+    "恢复会用该版本重建题目步骤，并写入一个「手动调整」版本；该题下已建立的讨论与 {annotationCount} 条步骤批注会随旧步骤一并移除。",
   "revisions.loading": "正在加载版本…",
   "revisions.empty": "暂无版本记录。",
   "revisions.number": "第 {number} 版",
@@ -209,6 +226,8 @@ export const solutionsEn: Record<keyof typeof solutionsZh, string> = {
   "solution.confirm.title": "Regenerate the solution?",
   "solution.confirm.description":
     "This will overwrite the current {count} steps and delete all discussions under them. This action cannot be undone.",
+  "solution.confirm.withAnnotations":
+    "This will overwrite the current {count} steps and delete {annotationCount} annotations under them along with all discussion records. This action cannot be undone.",
   "solution.confirm.action": "Regenerate",
   "solution.confirm.body":
     "Generation calls the currently configured model. When it finishes, the solution will be replaced by the new steps.",
@@ -231,6 +250,19 @@ export const solutionsEn: Record<keyof typeof solutionsZh, string> = {
   "steps.saving": "Saving…",
   "steps.editFailed": "Failed to save: {message}",
 
+  // annotation-item.tsx / annotation-list.tsx
+  "annotations.section.title": "Annotations",
+  "annotations.add": "Add annotation",
+  "annotations.addPlaceholder": "Note down your understanding, questions, or pitfalls… (Ctrl+Enter to save)",
+  "annotations.edit": "Edit annotation",
+  "annotations.delete": "Delete annotation",
+  "annotations.save": "Save",
+  "annotations.cancel": "Cancel",
+  "annotations.moveTo": "Attach to",
+  "annotations.targetQuestion": "Question level",
+  "annotations.targetStep": "Step {order}: {title}",
+  "annotations.reorderAria": "Drag to reorder annotations",
+
   // revision-history-dialog.tsx
   "revisions.title": "Solution version history",
   "revisions.description": "Every generation, manual edit, and restore saves a version snapshot.",
@@ -245,6 +277,8 @@ export const solutionsEn: Record<keyof typeof solutionsZh, string> = {
   "revisions.restoring": "Restoring…",
   "revisions.restoreWarning":
     "Restoring rebuilds the question's steps from this revision and records a \"Manual edit\" revision; discussions already created under this question are removed along with the old steps.",
+  "revisions.restoreWarningWithAnnotations":
+    "Restoring rebuilds the question's steps from this revision and records a \"Manual edit\" revision; discussions and {annotationCount} step annotations already created under this question are removed along with the old steps.",
   "revisions.loading": "Loading revisions…",
   "revisions.empty": "No revisions yet.",
   "revisions.number": "Revision {number}",

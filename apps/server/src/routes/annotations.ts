@@ -15,7 +15,15 @@ export function createAnnotationsRouter(repository: WorkspaceRepository): Router
     const questionId = readParam(req.params, "id");
     const body = readBody(req.body);
     const content = readString(body, "content", { label: "批注内容" });
-    const stepId = readOptionalString(body, "stepId", { max: 100, label: "步骤 ID" }) ?? null;
+    // stepId 缺省或 null 均为题目级；仅接受非空字符串作为步骤挂载目标
+    const rawStepId = body.stepId;
+    let stepId: string | null = null;
+    if (rawStepId !== undefined && rawStepId !== null) {
+      if (typeof rawStepId !== "string" || rawStepId.length === 0 || rawStepId.length > 100) {
+        throw new HttpError(400, "INVALID_FIELD", "步骤 ID 必须是不超过 100 字符的字符串");
+      }
+      stepId = rawStepId;
+    }
     res.status(201).json(repository.createAnnotation(questionId, content, stepId));
   });
 

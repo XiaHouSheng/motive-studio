@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
+  Annotation,
   TurnImage,
   Question,
   SolutionRevision,
@@ -63,6 +64,7 @@ const EMPTY_WORKSPACE: WorkspaceData = {
   turns: [],
   tags: [],
   explanations: [],
+  annotations: [],
 };
 
 /** 工作区数据的轻量签名：题组/题目清单与其 updatedAt，数据变化时必然改变 */
@@ -315,6 +317,42 @@ export function useWorkspace() {
       .filter((explanation) => explanation.questionId === question.id)
       .sort((a, b) => b.createdAt - a.createdAt);
   }, [data.explanations, question]);
+
+  /** 当前题目的题目级批注（stepId 为空），按 position 排序 */
+  const questionAnnotations = useMemo(() => {
+    if (!question) return [];
+    return (data.annotations ?? [])
+      .filter((annotation) => annotation.questionId === question.id && annotation.stepId === null)
+      .sort((a, b) => a.position - b.position);
+  }, [data.annotations, question]);
+
+  /** 当前题目的步骤级批注，按步骤分桶、桶内按 position 排序 */
+  const annotationsByStep = useMemo(() => {
+    const byStep: Record<string, Annotation[]> = {};
+    if (!question) return byStep;
+    for (const annotation of data.annotations ?? []) {
+      if (annotation.questionId !== question.id || annotation.stepId === null) continue;
+      (byStep[annotation.stepId] ??= []).push(annotation);
+    }
+    for (const list of Object.values(byStep)) {
+      list.sort((a, b) => a.position - b.position);
+    }
+    return byStep;
+  }, [data.annotations, question]);
+
+  /** 当前题目挂在步骤上的批注总数（重新生成前提醒用） */
+  const stepAnnotationCount = useMemo(() => {
+    if (!question) return 0;
+    return (data.annotations ?? []).filter(
+      (annotation) => annotation.questionId === question.id && annotation.stepId !== null,
+    ).length;
+  }, [data.annotations, question]);
+
+  /** 当前题目的全部批注（题目级 + 步骤级），中栏 minimap 签名等场景使用 */
+  const annotations = useMemo(() => {
+    if (!question) return [];
+    return (data.annotations ?? []).filter((item) => item.questionId === question.id);
+  }, [data.annotations, question]);
 
   const activeStep = useMemo(
     () => steps.find((step) => step.id === activeStepId),
@@ -645,6 +683,51 @@ export function useWorkspace() {
         return null;
       } catch (updateError) {
         return toMessage(updateError);
+      }
+    },
+    [load, toMessage],
+  );
+
+  // 批注：新增/编辑/移动/删除，成功后全量刷新；失败返回错误串供内联展示
+  const createAnnotation = useCallback(
+    async (input: { content: string; stepId?: string | null }): Promise<string | null> => {
+      const questionId = useUiStore.getState().selectedQuestionId;
+      if (!questionId) return t("workspace.selectGroupFirst");
+      try {
+        await api.createAnnotation(questionId, input);
+        await load();
+        return null;
+      } catch (createError) {
+        return toMessage(createError);
+      }
+    },
+    [load, t, toMessage],
+  );
+
+  const updateAnnotation = useCallback(
+    async (
+      id: string,
+      patch: { content?: string; stepId?: string | null; position?: number },
+    ): Promise<string | null> => {
+      try {
+        await api.updateAnnotation(id, patch);
+        await load();
+        return null;
+      } catch (updateError) {
+        return toMessage(updateError);
+      }
+    },
+    [load, toMessage],
+  );
+
+  const deleteAnnotation = useCallback(
+    async (id: string): Promise<string | null> => {
+      try {
+        await api.deleteAnnotation(id);
+        await load();
+        return null;
+      } catch (deleteError) {
+        return toMessage(deleteError);
       }
     },
     [load, toMessage],
@@ -1073,6 +1156,13 @@ export function useWorkspace() {
     generateExplanation,
     turns: data.turns,
     updateStep,
+    questionAnnotations,
+    annotationsByStep,
+    stepAnnotationCount,
+    annotations,
+    createAnnotation,
+    updateAnnotation,
+    deleteAnnotation,
     revisions,
     revisionsLoading,
     loadRevisions,

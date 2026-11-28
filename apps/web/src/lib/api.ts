@@ -1,5 +1,6 @@
 import {
   createSseParser,
+  type Annotation,
   type BackupPayload,
   type ChatModelSetting,
   type ChatStreamEvent,
@@ -289,6 +290,24 @@ export const api = {
     }),
   deleteStep: (id: string) =>
     request<{ ok: true }>(`/api/steps/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    }),
+
+  createAnnotation: (questionId: string, input: { content: string; stepId?: string | null }) =>
+    request<Annotation>(
+      `/api/questions/${encodeURIComponent(questionId)}/annotations`,
+      { method: "POST", body: JSON.stringify(input) },
+    ),
+  updateAnnotation: (
+    id: string,
+    patch: { content?: string; stepId?: string | null; position?: number },
+  ) =>
+    request<Annotation>(`/api/annotations/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    }),
+  deleteAnnotation: (id: string) =>
+    request<{ ok: true }>(`/api/annotations/${encodeURIComponent(id)}`, {
       method: "DELETE",
     }),
   getConversation: (stepId: string) =>

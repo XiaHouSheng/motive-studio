@@ -1,18 +1,40 @@
 import { MessageCircle, MessageSquarePlus, Pencil } from "lucide-react";
-import type { SolutionStep } from "@motive/shared";
+import type { Annotation, SolutionStep } from "@motive/shared";
 import { Markdown } from "@/components/shared/markdown";
 import { useT } from "@/lib/i18n/use-i18n";
 import { cn } from "@/lib/utils";
+import { AnnotationList, type AnnotationMoveTarget } from "./annotation-list";
+
+/** 步骤卡内批注区的回调集合：由 solution-panel 按当前题目组装 */
+export interface StepAnnotationActions {
+  moveTargets: AnnotationMoveTarget[];
+  /** stepId 由调用方传入：步骤卡传本步骤 id，题目级传 null */
+  onCreate: (content: string, stepId: string | null) => Promise<string | null>;
+  onUpdate: (id: string, content: string) => Promise<string | null>;
+  onMoveTo: (id: string, stepId: string | null) => Promise<string | null>;
+  onReorder: (id: string, position: number) => Promise<string | null>;
+  onDelete: (id: string) => Promise<string | null>;
+}
 
 interface StepCardProps {
   step: SolutionStep;
   active: boolean;
   discussionCount: number;
+  annotations: Annotation[];
+  annotationActions: StepAnnotationActions;
   onDiscuss: (stepId: string) => void;
   onEdit: (stepId: string) => void;
 }
 
-export function StepCard({ step, active, discussionCount, onDiscuss, onEdit }: StepCardProps) {
+export function StepCard({
+  step,
+  active,
+  discussionCount,
+  annotations,
+  annotationActions,
+  onDiscuss,
+  onEdit,
+}: StepCardProps) {
   const t = useT();
 
   return (
@@ -69,6 +91,22 @@ export function StepCard({ step, active, discussionCount, onDiscuss, onEdit }: S
 
       <div className="px-4 pb-3.5">
         <Markdown content={step.content} className="md-compact" />
+
+        {/* 批注追加在步骤内容下方；无批注时仅 hover 显形「添加批注」入口 */}
+        <div className={annotations.length > 0 ? "mt-2.5 border-t border-line pt-2.5" : "mt-1"}>
+          <AnnotationList
+            annotations={annotations}
+            moveTargets={annotationActions.moveTargets}
+            onCreate={(content) => annotationActions.onCreate(content, step.id)}
+            onUpdate={annotationActions.onUpdate}
+            onMoveTo={annotationActions.onMoveTo}
+            onReorder={annotationActions.onReorder}
+            onDelete={annotationActions.onDelete}
+            emptyEntry="ghost"
+            ghostEntryClassName="md:opacity-0 md:group-hover/step:opacity-100 md:focus-visible:opacity-100"
+          />
+        </div>
+
         {discussionCount > 0 ? (
           <div className="mt-2.5 flex items-center gap-1.5 text-[11px] text-ink-faint">
             <MessageCircle size={11.5} strokeWidth={1.9} />

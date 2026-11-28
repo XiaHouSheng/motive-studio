@@ -37,8 +37,14 @@ export function RevisionHistoryDialog({
   onClose,
   workspace,
 }: RevisionHistoryDialogProps) {
-  const { revisions, revisionsLoading, loadRevisions, restoreRevision, restoringRevision } =
-    workspace;
+  const {
+    revisions,
+    revisionsLoading,
+    loadRevisions,
+    restoreRevision,
+    restoringRevision,
+    stepAnnotationCount,
+  } = workspace;
   const { t, locale } = useI18n();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -120,7 +126,9 @@ export function RevisionHistoryDialog({
     >
       {confirming ? (
         <div className="mb-3 rounded-md border border-warning/35 bg-warning/10 px-2.5 py-2 text-[11.5px] leading-relaxed text-warning">
-          {t("revisions.restoreWarning")}
+          {stepAnnotationCount > 0
+            ? t("revisions.restoreWarningWithAnnotations", { annotationCount: stepAnnotationCount })
+            : t("revisions.restoreWarning")}
         </div>
       ) : null}
 

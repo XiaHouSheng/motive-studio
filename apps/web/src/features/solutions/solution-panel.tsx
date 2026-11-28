@@ -9,6 +9,7 @@ import {
   Loader2,
   MessageCircle,
   Sparkles,
+  StickyNote,
 } from "lucide-react";
 import type {
   ExplanationStatus,
@@ -30,7 +31,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/shared/empty-state";
-import { StepCard } from "./step-card";
+import { AnnotationList, type AnnotationMoveTarget } from "./annotation-list";
+import { StepCard, type StepAnnotationActions } from "./step-card";
 import { StepEditDialog } from "./step-edit-dialog";
 import { RevisionHistoryDialog } from "./revision-history-dialog";
 
@@ -138,6 +140,12 @@ export function SolutionPanel({ workspace }: SolutionPanelProps) {
     generateExplanation,
     exportQuestionMarkdown,
     providerSupportsVision,
+    questionAnnotations,
+    annotationsByStep,
+    stepAnnotationCount,
+    createAnnotation,
+    updateAnnotation,
+    deleteAnnotation,
   } = workspace;
   const activeStepId = useUiStore((state) => state.activeStepId);
   const openDiscussion = useUiStore((state) => state.openDiscussion);
@@ -153,6 +161,34 @@ export function SolutionPanel({ workspace }: SolutionPanelProps) {
   const [explanationExtra, setExplanationExtra] = useState("");
   const [editingStep, setEditingStep] = useState<SolutionStep | null>(null);
   const [previewAsset, setPreviewAsset] = useState<QuestionAsset | null>(null);
+
+  /** 「挂载到」下拉选项：题目级 + 当前题目的全部步骤 */
+  const annotationMoveTargets: AnnotationMoveTarget[] = [
+    { stepId: null, label: t("annotations.targetQuestion") },
+    ...steps.map((step) => ({
+      stepId: step.id,
+      label: t("annotations.targetStep", { order: step.order, title: step.title }),
+    })),
+  ];
+
+  /** 跨挂载目标移动：追加到目标列表末尾（题目级=现有题目级批注数，步骤=该步批注数） */
+  const moveAnnotationTo = (id: string, stepId: string | null): Promise<string | null> =>
+    updateAnnotation(id, {
+      stepId,
+      position:
+        stepId === null
+          ? questionAnnotations.length
+          : (annotationsByStep[stepId]?.length ?? 0),
+    });
+
+  const annotationActions: StepAnnotationActions = {
+    moveTargets: annotationMoveTargets,
+    onCreate: (content, stepId) => createAnnotation({ content, stepId }),
+    onUpdate: (id, content) => updateAnnotation(id, { content }),
+    onMoveTo: moveAnnotationTo,
+    onReorder: (id, position) => updateAnnotation(id, { position }),
+    onDelete: deleteAnnotation,
+  };
 
   if (loading) {
     return (
@@ -235,6 +271,26 @@ export function SolutionPanel({ workspace }: SolutionPanelProps) {
           </button>
         </div>
       ) : null}
+
+      {/* 题目级批注区：挂在题干下方，与步骤批注共用同一套列表组件 */}
+      <section className="mt-5 rounded-xl border border-line bg-panel px-4 py-3">
+        <header className="flex items-center gap-1.5 text-[10.5px] font-semibold tracking-[0.1em] text-ink-faint uppercase">
+          <StickyNote size={12} strokeWidth={1.9} />
+          {t("annotations.section.title")}
+        </header>
+        <div className="mt-2">
+          <AnnotationList
+            annotations={questionAnnotations}
+            moveTargets={annotationMoveTargets}
+            onCreate={(content) => createAnnotation({ content, stepId: null })}
+            onUpdate={annotationActions.onUpdate}
+            onMoveTo={annotationActions.onMoveTo}
+            onReorder={annotationActions.onReorder}
+            onDelete={annotationActions.onDelete}
+            emptyEntry="box"
+          />
+        </div>
+      </section>
 
       {/* 元信息与双 Tab 同行：页签靠左，步骤数/更新时间/徽章靠最右 */}
       <div className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -423,6 +479,8 @@ export function SolutionPanel({ workspace }: SolutionPanelProps) {
                   step={step}
                   active={step.id === activeStepId}
                   discussionCount={tagCountByStep[step.id] ?? 0}
+                  annotations={annotationsByStep[step.id] ?? []}
+                  annotationActions={annotationActions}
                   onDiscuss={openDiscussion}
                   onEdit={(stepId) => {
                     const target = steps.find((item) => item.id === stepId);
@@ -464,7 +522,14 @@ export function SolutionPanel({ workspace }: SolutionPanelProps) {
         open={confirmOpen}
         onClose={() => setConfirmOpen(false)}
         title={t("solution.confirm.title")}
-        description={t("solution.confirm.description", { count: steps.length })}
+        description={
+          stepAnnotationCount > 0
+            ? t("solution.confirm.withAnnotations", {
+                count: steps.length,
+                annotationCount: stepAnnotationCount,
+              })
+            : t("solution.confirm.description", { count: steps.length })
+        }
         footer={
           <div className="flex justify-end gap-2">
             <Button variant="secondary" size="sm" onClick={() => setConfirmOpen(false)}>
