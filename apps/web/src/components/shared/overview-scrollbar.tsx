@@ -125,6 +125,8 @@ export function OverviewScrollbar({
           body.getBoundingClientRect().left - clone.getBoundingClientRect().left,
         )
       : 0;
+    // 几何立即命令式写入：replaceChildren 与 React 提交 geometry 状态之间不留未缩放帧
+    host.style.transform = `scale(${scale}) translateX(${-bodyLeft}px)`;
     setMinimapGeometry({ width, scale, bodyLeft });
     // 几何已更新：立即按新几何同步指示框（不依赖下一次滚动/变更）
     syncRef.current();
@@ -148,6 +150,20 @@ export function OverviewScrollbar({
       return;
     }
     const clone = source.cloneNode(true) as HTMLElement;
+    // 快照是静态预览：剥离动画工具类，避免重建时入场动画在缩略图里重放造成闪动
+    for (const el of clone.querySelectorAll("[class*='animate-']")) {
+      const cls = el.getAttribute("class");
+      if (cls) {
+        el.setAttribute(
+          "class",
+          cls
+            .split(/\s+/)
+            .filter((name) => !name.startsWith("animate-"))
+            .join(" ")
+            .trim(),
+        );
+      }
+    }
     host.replaceChildren(clone);
     measureMinimap();
   }, [minimap, measureMinimap]);

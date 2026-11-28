@@ -271,8 +271,8 @@ export function SolutionPanel({ workspace }: SolutionPanelProps) {
         </div>
       ) : null}
 
-      {/* 题目级批注区：挂在题干下方，与步骤批注共用同一套列表组件 */}
-      <section className="mt-5 rounded-xl border border-line bg-panel px-4 py-3">
+      {/* 题目级批注区：无卡片壳，批注与题干文字齐平（同步骤卡内正文与批注的齐排关系） */}
+      <section className="mt-5 border-t border-line pt-3">
         <header className="flex items-center gap-1.5 text-[10.5px] font-semibold tracking-[0.1em] text-ink-faint uppercase">
           <StickyNote size={12} strokeWidth={1.9} />
           {t("annotations.section.title")}
