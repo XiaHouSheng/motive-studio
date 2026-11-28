@@ -101,7 +101,17 @@ export function buildQuestionContext(input: {
         content: [
           {
             type: "text",
-            text: appendExtraRequirement(`# 题目\n${question.content}`, extraRequirement),
+            text: appendExtraRequirement(
+              [
+                "# 题目（当前题目，解题只以它为准）",
+                question.content,
+                "",
+                "# 参考图片说明",
+                "下方图片是录入当前题目时的原始截图，可能同时包含多道题目。",
+                "图片仅用于核对当前题干的公式、图形与细节；图片中的其他题目一律忽略，严禁为它们生成题解。",
+              ].join("\n"),
+              extraRequirement,
+            ),
           },
           ...selected.map((asset) =>
             imagePart(asset.mimeType, store.read(asset.storagePath)),

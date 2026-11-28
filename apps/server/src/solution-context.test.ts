@@ -238,6 +238,27 @@ describe("题解上下文构建", () => {
     expect(snapshot.selection_reason).toContain("policy_always");
   });
 
+  it("附图时以当前题干为主，声明忽略图片中的其他题目", async () => {
+    await configureProvider(app, upstream, true);
+    const question = await createQuestionWithImage(app);
+    await setPolicy(app, question.id, "always");
+
+    await generate(app, question.id);
+
+    const messages = (upstream.bodies[0].messages as Array<{
+      role: string;
+      content: unknown;
+    }>);
+    const user = messages.find((message) => message.role === "user");
+    const textPart = (user?.content as Array<{ type: string; text?: string }>).find(
+      (part) => part.type === "text",
+    );
+    expect(textPart?.text).toContain("# 题目（当前题目，解题只以它为准）");
+    expect(textPart?.text).toContain(question.content);
+    expect(textPart?.text).toContain("# 参考图片说明");
+    expect(textPart?.text).toContain("图片中的其他题目一律忽略");
+  });
+
   it("always 且无视觉能力时明确报错", async () => {
     await configureProvider(app, upstream, false);
     const question = await createQuestionWithImage(app);
