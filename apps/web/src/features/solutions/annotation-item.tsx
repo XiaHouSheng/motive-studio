@@ -186,7 +186,7 @@ export function AnnotationItem({
               </div>
             </div>
           ) : (
-            <Markdown content={annotation.content} className="md-compact" />
+            <Markdown content={annotation.content} className="md-annotation" />
           )}
           {error ? <p className="mt-1 text-[11px] text-danger">{error}</p> : null}
         </div>

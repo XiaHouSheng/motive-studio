@@ -277,6 +277,13 @@
   line-height: 1.85;
 }
 
+/* 批注：比步骤正文小一号、弱一档颜色，与正式题解在视觉上区分 */
+.md.md-annotation {
+  font-size: calc(var(--md-font-size, 15px) * 12 / 15);
+  line-height: 1.75;
+  color: var(--ink-soft);
+}
+
 .md .md-streamdown > * + * {
   margin-top: 0.8em;
 }
