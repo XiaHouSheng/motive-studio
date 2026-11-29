@@ -1,9 +1,7 @@
 import { Router } from "express";
 import type { Request, Response } from "express";
 import { APP_VERSION } from "../config.js";
-
-/** GitHub 仓库地址：跳转按钮、关于页与更新检查共用 */
-export const GITHUB_REPO_URL = "https://github.com/XiaHouSheng/motive-studio";
+import { GITHUB_REPO_URL, type AppInfo, type LatestRelease } from "@motive/shared";
 
 /** 应用信息：版本展示与更新检查的数据源 */
 export function createAppInfoRouter(): Router {
@@ -14,18 +12,10 @@ export function createAppInfoRouter(): Router {
       name: "Motive Studio",
       version: APP_VERSION,
       repoUrl: GITHUB_REPO_URL,
-    });
+    } satisfies AppInfo);
   });
 
   return router;
-}
-
-interface LatestRelease {
-  tagName: string;
-  name: string | null;
-  htmlUrl: string;
-  publishedAt: string | null;
-  body: string;
 }
 
 /** releases 查询缓存：10 分钟内复用，避免每次启动都打到 GitHub API */

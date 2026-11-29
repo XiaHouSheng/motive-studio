@@ -1,13 +1,12 @@
+import {
+  MAX_CHAT_IMAGES,
+  MAX_EXTRA_PROMPT_LENGTH,
+  MAX_IMAGE_BYTES,
+  MAX_PARSE_IMAGES,
+  SUPPORTED_MEDIA_TYPES,
+} from "@motive/shared";
 import type { ImportImage } from "../services/ai/image-import-generator.js";
 import { HttpError } from "../http-error.js";
-
-/** 讨论消息附图上限：多轮上下文体积考虑，保持较小 */
-export const MAX_CHAT_IMAGES = 4;
-/** 题目图片导入/解析与原图上传上限：超过 9 张由客户端提醒识别质量 */
-export const MAX_PARSE_IMAGES = 20;
-export const MAX_IMAGE_BYTES = 6 * 1024 * 1024;
-export const SUPPORTED_MEDIA_TYPES = ["image/png", "image/jpeg", "image/webp"];
-export const MAX_EXTRA_PROMPT_LENGTH = 2000;
 
 /**
  * 题目识别附加要求（桌面图片导入与手机拍照导入共用）。
@@ -58,7 +57,7 @@ export function readImages(
     }
     const record = item as { mediaType?: unknown; data?: unknown };
     const mediaType = typeof record.mediaType === "string" ? record.mediaType.trim() : "";
-    if (!SUPPORTED_MEDIA_TYPES.includes(mediaType)) {
+    if (!(SUPPORTED_MEDIA_TYPES as readonly string[]).includes(mediaType)) {
       throw new HttpError(400, "INVALID_FIELD", `${label}格式不支持，仅支持 PNG、JPEG、WebP`);
     }
     const data = typeof record.data === "string" ? record.data.trim() : "";

@@ -11,6 +11,12 @@ import {
   Upload,
 } from "lucide-react";
 import type { WorkspaceApi } from "@/features/workspace/use-workspace";
+import {
+  MAX_EXTRA_PROMPT_LENGTH,
+  MAX_IMAGE_BYTES,
+  MAX_PARSE_IMAGES,
+  SUPPORTED_MEDIA_TYPES,
+} from "@motive/shared";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -19,14 +25,10 @@ import { useT } from "@/lib/i18n/use-i18n";
 import type { DictionaryKey } from "@/lib/i18n/zh-CN";
 import { cn } from "@/lib/utils";
 
-const MAX_IMAGES = 20;
 /** 图片张数软提醒阈值：超过时提示可能影响识别质量（不阻断） */
 const IMAGE_COUNT_WARN_THRESHOLD = 9;
 const MAX_EDGE = 1600;
-const MAX_IMAGE_BYTES = 6 * 1024 * 1024;
 const MAX_PDF_BYTES = 20 * 1024 * 1024;
-const SUPPORTED_TYPES = ["image/png", "image/jpeg", "image/webp"];
-const MAX_EXTRA_PROMPT_LENGTH = 2000;
 
 interface PreparedImage {
   id: string;
@@ -75,7 +77,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 
 /** 超长边缩放到 1600px，降低上传体积（保留原始格式） */
 async function prepareFile(file: File): Promise<PreparedImage> {
-  if (!SUPPORTED_TYPES.includes(file.type)) {
+  if (!(SUPPORTED_MEDIA_TYPES as readonly string[]).includes(file.type)) {
     throw new ImagePrepareError("import.unsupportedType", { name: file.name });
   }
 
@@ -224,9 +226,9 @@ export function AddQuestionDialog({ workspace }: AddQuestionDialogProps) {
     const list = Array.from(files).filter((file) => file.type.startsWith("image/"));
     if (list.length === 0) return;
 
-    const remaining = MAX_IMAGES - images.length;
+    const remaining = MAX_PARSE_IMAGES - images.length;
     if (remaining <= 0) {
-      setLocalError(t("import.maxImages", { count: MAX_IMAGES }));
+      setLocalError(t("import.maxImages", { count: MAX_PARSE_IMAGES }));
       return;
     }
 
@@ -234,7 +236,7 @@ export function AddQuestionDialog({ workspace }: AddQuestionDialogProps) {
       const prepared = await Promise.all(list.slice(0, remaining).map(prepareFile));
       setImages((current) => [...current, ...prepared]);
       if (list.length > remaining) {
-        setLocalError(t("import.maxImagesIgnored", { count: MAX_IMAGES }));
+        setLocalError(t("import.maxImagesIgnored", { count: MAX_PARSE_IMAGES }));
       }
     } catch (prepareError) {
       if (prepareError instanceof ImagePrepareError) {
@@ -417,7 +419,7 @@ export function AddQuestionDialog({ workspace }: AddQuestionDialogProps) {
 
       const rendered: PreparedImage[] = [];
       // 渲染页数受单次导入图片上限约束：超出部分忽略并提醒
-      const renderEnd = Math.min(end, start + MAX_IMAGES - 1);
+      const renderEnd = Math.min(end, start + MAX_PARSE_IMAGES - 1);
       for (let pageNumber = start; pageNumber <= renderEnd; pageNumber++) {
         const page = await loaded.getPage(pageNumber);
         const base = page.getViewport({ scale: 1 });
@@ -438,7 +440,7 @@ export function AddQuestionDialog({ workspace }: AddQuestionDialogProps) {
       setDrafts([]);
       setTab("image");
       if (end > renderEnd) {
-        setLocalError(t("import.maxImagesIgnored", { count: MAX_IMAGES }));
+        setLocalError(t("import.maxImagesIgnored", { count: MAX_PARSE_IMAGES }));
       }
     } catch (renderError) {
       setLocalError(
@@ -566,13 +568,13 @@ export function AddQuestionDialog({ workspace }: AddQuestionDialogProps) {
               <ImagePlus size={22} strokeWidth={1.6} className="text-ink-faint" />
               <p className="text-[12.5px] text-ink-soft">{t("import.dropHint")}</p>
               <p className="text-[11px] text-ink-faint">
-                {t("import.supportHint", { count: MAX_IMAGES })}
+                {t("import.supportHint", { count: MAX_PARSE_IMAGES })}
               </p>
               <input
                 ref={inputRef}
                 id={inputId}
                 type="file"
-                accept={SUPPORTED_TYPES.join(",")}
+                accept={SUPPORTED_MEDIA_TYPES.join(",")}
                 multiple
                 className="hidden"
                 onChange={(event) => {
@@ -583,7 +585,7 @@ export function AddQuestionDialog({ workspace }: AddQuestionDialogProps) {
               <Button
                 variant="secondary"
                 size="sm"
-                disabled={busy || images.length >= MAX_IMAGES}
+                disabled={busy || images.length >= MAX_PARSE_IMAGES}
                 onClick={() => inputRef.current?.click()}
               >
                 <Upload size={13} />

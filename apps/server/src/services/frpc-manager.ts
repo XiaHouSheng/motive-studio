@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import type { FrpcState } from "@motive/shared";
 
 /** frps 控制通道端口（端口规范：39217 基准递增） */
 export const FRPS_SERVER_PORT = 39220;
@@ -20,15 +21,8 @@ export interface FrpcStartInput {
   authToken: string;
 }
 
-export type FrpcStatus = "stopped" | "running" | "error";
-
-export interface FrpcState {
-  /** frpc 可执行文件是否可用（不可用时无法广播） */
-  available: boolean;
-  status: FrpcStatus;
-  /** 非运行状态的补充说明（二进制缺失原因 / 退出码与最近日志） */
-  detail?: string;
-}
+/** frpc 状态机内部取值；对外形态统一用 shared 的 FrpcState */
+type FrpcStatus = "stopped" | "running" | "error";
 
 /** 生成 frpc 运行配置（内容与端口规范固定，仅地址/令牌/本机端口可变） */
 export function buildFrpcConfig(input: {

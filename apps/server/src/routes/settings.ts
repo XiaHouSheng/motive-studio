@@ -5,7 +5,7 @@ import { HttpError } from "../http-error.js";
 import { readBody, readParam } from "./validation.js";
 import { isLocalRequest } from "./loopback.js";
 import { AIError, toHttpError } from "../services/ai/errors.js";
-import { OpenAIProvider } from "../services/ai/openai-provider.js";
+import { createResolvedProvider } from "../services/ai/provider-factory.js";
 import type { ProviderSettingsStore } from "../services/ai/provider-settings-store.js";
 import type { PromptSettingsStore } from "../services/settings/prompt-settings-store.js";
 import type { UiPreferencesStore } from "../services/settings/ui-preferences-store.js";
@@ -281,7 +281,7 @@ export function createSettingsRouter(
         throw new HttpError(400, "INVALID_CONFIG", "请先保存 API Key，再测试连接");
       }
 
-      const provider = new OpenAIProvider(view.provider, apiKey);
+      const { provider } = createResolvedProvider(view.provider, apiKey);
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), TEST_TIMEOUT_MS);
       const startedAt = Date.now();

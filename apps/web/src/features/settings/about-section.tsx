@@ -1,16 +1,11 @@
 import { useEffect, useState } from "react";
 import { ExternalLink, Info } from "lucide-react";
+import type { AppInfo } from "@motive/shared";
 import { GithubIcon } from "@/components/shared/github-icon";
 import { api } from "@/lib/api";
 import { GITHUB_ISSUES_URL, GITHUB_REPO_URL, openExternal } from "@/lib/app";
 import { useT } from "@/lib/i18n/use-i18n";
 import { cn } from "@/lib/utils";
-
-interface AppInfo {
-  name: string;
-  version: string;
-  repoUrl: string;
-}
 
 const hintClass = "text-[11px] leading-relaxed text-ink-faint";
 

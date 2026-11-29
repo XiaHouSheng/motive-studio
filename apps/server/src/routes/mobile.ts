@@ -5,8 +5,8 @@ import { PORT } from "../config.js";
 import { renderDeniedPage, renderMobilePage } from "../mobile/page.js";
 import { HttpError } from "../http-error.js";
 import type { WorkspaceRepository } from "../repositories/workspace-repository.js";
-import { generateQuestionsFromImages } from "../services/ai/image-import-generator.js";
-import { OpenAIProvider } from "../services/ai/openai-provider.js";
+import { resolveActiveProvider } from "../services/ai/provider-factory.js";
+import { runImageImportGeneration } from "../services/image-import-service.js";
 import { toHttpError } from "../services/ai/errors.js";
 import type { ProviderSettingsStore } from "../services/ai/provider-settings-store.js";
 import type { PromptSettingsStore } from "../services/settings/prompt-settings-store.js";
@@ -184,44 +184,27 @@ export function createMobileRouter(
 
   router.post(
     "/api/mobile/extract",
-    (req: Request, res: Response, next: NextFunction) => {
+    async (req: Request, res: Response, next: NextFunction) => {
       try {
         requireToken(req, sessions, runtime);
         const body = readBody(req.body);
         const images = readImages(body);
         const extraPrompt = readExtraPrompt(body);
 
-        const apiKey = settingsStore.getApiKey();
-        if (!apiKey) {
-          throw new HttpError(400, "INVALID_CONFIG", "请先在桌面端模型设置中配置 API Key");
-        }
-
-        const config = settingsStore.getConfig();
-        const provider = new OpenAIProvider(config, apiKey);
-        // 与桌面端图片导入（routes/image-import.ts）使用相同的环节提示词配置
-        generateQuestionsFromImages(provider, images, undefined, {
+        const { provider, config } = resolveActiveProvider(settingsStore, {
+          missingKeyMessage: "请先在桌面端模型设置中配置 API Key",
+        });
+        // 与桌面端图片导入（routes/image-import.ts）共用生成 + 双路记账用例
+        const result = await runImageImportGeneration({
+          repository,
+          provider,
+          images,
           systemPrompt: promptStore.getSettings().image_import,
           extraPrompt,
-        })
-          .then((result) => {
-            repository.recordAiRequest({
-              taskType: "image_import",
-              model: config.model,
-              profileId: config.id,
-              usage: result.usage,
-              ok: true,
-            });
-            res.json({ questions: result.questions });
-          })
-          .catch((error) => {
-            repository.recordAiRequest({
-              taskType: "image_import",
-              model: config.model,
-              profileId: config.id,
-              ok: false,
-            });
-            next(error);
-          });
+          model: config.model,
+          profileId: config.id,
+        });
+        res.json({ questions: result.questions });
       } catch (error) {
         next(error instanceof HttpError ? error : toHttpError(error));
       }

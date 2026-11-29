@@ -27,6 +27,9 @@ import {
   type UiPreferences,
   type AiUsageView,
   type WorkspaceData,
+  type ApiErrorBody,
+  type AppInfo,
+  type LatestReleaseView,
 } from "@motive/shared";
 
 export class ApiError extends Error {
@@ -45,7 +48,8 @@ async function toResponseError(response: Response): Promise<ApiError> {
   let code = "REQUEST_FAILED";
   let message = `请求失败（${response.status}）`;
   try {
-    const body = (await response.json()) as { code?: string; message?: string };
+    // 防御式解析：错误响应可能是非 JSON 或缺少字段，用 Partial 收窄
+    const body = (await response.json()) as Partial<ApiErrorBody>;
     if (body.code) code = body.code;
     if (body.message) message = body.message;
   } catch {
@@ -187,18 +191,8 @@ export const api = {
         filename,
       }),
     }),
-  getAppInfo: () =>
-    request<{ name: string; version: string; repoUrl: string }>("/api/app/info"),
-  getLatestRelease: () =>
-    request<{
-      release: {
-        tagName: string;
-        name: string | null;
-        htmlUrl: string;
-        publishedAt: string | null;
-        body: string;
-      } | null;
-    }>("/api/app/releases/latest"),
+  getAppInfo: () => request<AppInfo>("/api/app/info"),
+  getLatestRelease: () => request<LatestReleaseView>("/api/app/releases/latest"),
   getRagStatus: () =>
     request<{ enabled: boolean; stage: string }>("/api/rag/status"),
   getMobileLink: (key: string) =>

@@ -11,12 +11,12 @@ import {
   X,
 } from "lucide-react";
 import { formatDay, formatTime } from "@/lib/format";
+import { MAX_CHAT_IMAGES } from "@motive/shared";
 import { useI18n } from "@/lib/i18n/use-i18n";
 import { cn } from "@/lib/utils";
 import { useUiStore } from "@/stores/ui";
 import type { WorkspaceApi } from "@/features/workspace/use-workspace";
 import {
-  CHAT_MAX_IMAGES,
   ChatImageError,
   attachmentFromStored,
   filesToAttachments,
@@ -127,7 +127,7 @@ export function ChatPanel({ workspace, onClose }: ChatPanelProps) {
     const saved = loadChatDraft(stepId);
     setDraft(saved?.text ?? "");
     setAttachments(
-      (saved?.images ?? []).slice(0, CHAT_MAX_IMAGES).map((image) =>
+      (saved?.images ?? []).slice(0, MAX_CHAT_IMAGES).map((image) =>
         attachmentFromStored(image.mediaType, image.data),
       ),
     );
@@ -159,7 +159,7 @@ export function ChatPanel({ workspace, onClose }: ChatPanelProps) {
         );
         if (next.length > 0) setAttachments((prev) => [...prev, ...next]);
         setImageError(
-          overflow > 0 ? t("chat.imageLimitExceeded", { count: String(CHAT_MAX_IMAGES) }) : null,
+          overflow > 0 ? t("chat.imageLimitExceeded", { count: String(MAX_CHAT_IMAGES) }) : null,
         );
       } catch (error) {
         if (error instanceof ChatImageError) {
@@ -529,7 +529,7 @@ export function ChatPanel({ workspace, onClose }: ChatPanelProps) {
               onClick={() => fileInputRef.current?.click()}
               aria-label={t("chat.attachImage")}
               title={t("chat.attachImage")}
-              disabled={!activeStep || attachments.length >= CHAT_MAX_IMAGES}
+              disabled={!activeStep || attachments.length >= MAX_CHAT_IMAGES}
               className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-ink-faint transition-colors hover:bg-selection hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
             >
               <ImagePlus size={15} strokeWidth={1.8} />

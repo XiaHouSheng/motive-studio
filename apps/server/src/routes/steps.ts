@@ -14,7 +14,7 @@ import {
 import { readOptionalImages } from "./image-input.js";
 import { CHAT_TEMPERATURE, buildChatMessages } from "../services/ai/context-builder.js";
 import { AIError } from "../services/ai/errors.js";
-import { OpenAIProvider } from "../services/ai/openai-provider.js";
+import { createResolvedProvider } from "../services/ai/provider-factory.js";
 import type { ProviderSettingsStore } from "../services/ai/provider-settings-store.js";
 import type { PromptSettingsStore } from "../services/settings/prompt-settings-store.js";
 import type { AssetStore } from "../services/asset-store.js";
@@ -91,7 +91,7 @@ export function createStepsRouter(
           systemPrompt: promptStore.getSettings().step_discussion,
           images: imageInputs,
         });
-        const provider = new OpenAIProvider(chat.provider, apiKey);
+        const { provider } = createResolvedProvider(chat.provider, apiKey);
 
         res.status(200);
         res.setHeader("Content-Type", "text/event-stream; charset=utf-8");

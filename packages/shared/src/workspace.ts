@@ -46,8 +46,3 @@ export interface ConversationView {
   turns: ConversationTurn[];
   tags: TurnStepTag[];
 }
-
-export interface ApiErrorBody {
-  code: string;
-  message: string;
-}

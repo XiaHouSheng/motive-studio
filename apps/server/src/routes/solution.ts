@@ -4,7 +4,7 @@ import type { WorkspaceRepository } from "../repositories/workspace-repository.j
 import { HttpError } from "../http-error.js";
 import { readBody, readOptionalString, readParam } from "./validation.js";
 import { toHttpError } from "../services/ai/errors.js";
-import { OpenAIProvider } from "../services/ai/openai-provider.js";
+import { resolveActiveProvider } from "../services/ai/provider-factory.js";
 import { buildQuestionContext } from "../services/ai/question-context.js";
 import { generateSolution } from "../services/ai/solution-generator.js";
 import type { ProviderSettingsStore } from "../services/ai/provider-settings-store.js";
@@ -32,13 +32,7 @@ export function createSolutionRouter(
           max: 2000,
           label: "补充要求",
         });
-        const apiKey = settingsStore.getApiKey();
-        if (!apiKey) {
-          throw new HttpError(400, "INVALID_CONFIG", "请先在模型设置中配置 API Key");
-        }
-
-        const config = settingsStore.getConfig();
-        const provider = new OpenAIProvider(config, apiKey);
+        const { provider, config } = resolveActiveProvider(settingsStore);
         // 图片附带策略为全局设置（默认按模型能力），不再读取每题的 image_policy 列
         const questionContext = repository.getQuestionContext(questionId);
         const context = buildQuestionContext({

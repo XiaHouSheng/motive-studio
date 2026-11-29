@@ -4,7 +4,7 @@ import type { WorkspaceRepository } from "../repositories/workspace-repository.j
 import { HttpError } from "../http-error.js";
 import { readBody, readOptionalString, readParam } from "./validation.js";
 import { toHttpError } from "../services/ai/errors.js";
-import { OpenAIProvider } from "../services/ai/openai-provider.js";
+import { resolveActiveProvider } from "../services/ai/provider-factory.js";
 import { buildExplanationMessages } from "../services/ai/explanation-context-builder.js";
 import { generateExplanation } from "../services/ai/explanation-generator.js";
 import type { ProviderSettingsStore } from "../services/ai/provider-settings-store.js";
@@ -28,18 +28,13 @@ export function createExplanationsRouter(
           max: 2000,
           label: "补充要求",
         });
-        const apiKey = settingsStore.getApiKey();
-        if (!apiKey) {
-          throw new HttpError(400, "INVALID_CONFIG", "请先在模型设置中配置 API Key");
-        }
+        const { provider, config } = resolveActiveProvider(settingsStore);
 
         const context = repository.getExplanationContext(questionId);
         if (context.steps.length === 0) {
           throw new HttpError(400, "NO_STEPS", "请先生成分步题解，再生成详解");
         }
 
-        const config = settingsStore.getConfig();
-        const provider = new OpenAIProvider(config, apiKey);
         const messages = buildExplanationMessages(context, {
           systemPrompt: promptStore.getSettings().explanation_generation,
           extraRequirement,

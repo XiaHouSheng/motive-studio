@@ -1,7 +1,9 @@
 /**
- * 聊天附图的前端预处理：统一压缩到模型友好的尺寸再随消息发送，
- * 与服务端 readOptionalImages 的限制（PNG/JPEG/WebP、单张 ≤6MB、单次 ≤4 张）对齐。
+ * 聊天附图的前端预处理：统一压缩到模型友好的尺寸再随消息发送。
+ * 数量/体积/输出格式限制统一来自 @motive/shared（image-limits）；
+ * gif 在前端转码为 PNG 后发送，因此输入白名单是服务端白名单的超集。
  */
+import { MAX_CHAT_IMAGES, MAX_IMAGE_BYTES, SUPPORTED_MEDIA_TYPES } from "@motive/shared";
 
 export interface ChatImageAttachment {
   id: string;
@@ -23,14 +25,11 @@ export class ChatImageError extends Error {
   }
 }
 
-/** 与服务端 MAX_IMAGES 保持一致 */
-export const CHAT_MAX_IMAGES = 4;
 /** 缩放后的单边上限：过大的截图等比缩小，模型识别效果与上下文体积更均衡 */
 const MAX_DIMENSION = 1568;
-/** 与服务端 MAX_IMAGE_BYTES 保持一致 */
-const MAX_BYTES = 6 * 1024 * 1024;
 
-const SUPPORTED_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
+// 输入白名单 = 服务端白名单 + gif（转码为 PNG 后发送）
+const SUPPORTED_TYPES = new Set<string>([...SUPPORTED_MEDIA_TYPES, "image/gif"]);
 
 function randomId(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
@@ -84,11 +83,11 @@ export async function fileToAttachment(file: File): Promise<ChatImageAttachment>
   const mediaType = file.type === "image/jpeg" ? "image/jpeg" : "image/png";
   const quality = mediaType === "image/jpeg" ? 0.9 : undefined;
   let dataUrl = canvas.toDataURL(mediaType, quality);
-  if (dataUrl.length > MAX_BYTES && mediaType === "image/png") {
+  if (dataUrl.length > MAX_IMAGE_BYTES && mediaType === "image/png") {
     // PNG 压不下去时降级 JPEG（放弃透明度换取体积）
     dataUrl = canvas.toDataURL("image/jpeg", 0.85);
   }
-  if (dataUrl.length > MAX_BYTES) throw new ChatImageError("tooLarge");
+  if (dataUrl.length > MAX_IMAGE_BYTES) throw new ChatImageError("tooLarge");
 
   const commaIndex = dataUrl.indexOf(",");
   const mediaMatch = /^data:([^;]+);/.exec(dataUrl);
@@ -106,7 +105,7 @@ export async function filesToAttachments(
   existingCount: number,
 ): Promise<{ attachments: ChatImageAttachment[]; overflow: number }> {
   const all = Array.from(files).filter((file) => file.type.startsWith("image/"));
-  const room = Math.max(0, CHAT_MAX_IMAGES - existingCount);
+  const room = Math.max(0, MAX_CHAT_IMAGES - existingCount);
   const picked = all.slice(0, room);
   const attachments: ChatImageAttachment[] = [];
   for (const file of picked) {
