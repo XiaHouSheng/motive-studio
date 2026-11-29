@@ -20,6 +20,7 @@ import {
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
+import { ErrorBanner } from "@/components/shared/error-banner";
 import { ImageCropEditor } from "./image-crop-editor";
 import { useT } from "@/lib/i18n/use-i18n";
 import type { DictionaryKey } from "@/lib/i18n/zh-CN";
@@ -523,12 +524,7 @@ export function AddQuestionDialog({ workspace }: AddQuestionDialogProps) {
               placeholder={t("groups.questionPlaceholder")}
               className="min-h-0 w-full flex-1 resize-none rounded-md border border-line bg-field px-3 py-2.5 text-[12.8px] leading-relaxed text-ink outline-none placeholder:text-ink-faint focus:border-brand/50"
             />
-            {error ? (
-              <div className="flex items-start gap-2 rounded-md border border-danger/30 bg-danger/5 px-3 py-2 text-[11.5px] leading-relaxed text-danger">
-                <AlertCircle size={13} className="mt-0.5 shrink-0" />
-                <span>{error}</span>
-              </div>
-            ) : null}
+            {error ? <ErrorBanner message={error} className="bg-danger/5" /> : null}
 
             <div className="flex shrink-0 items-center justify-end gap-2">
               <Button variant="ghost" size="sm" onClick={closeImageImport} disabled={busy}>
@@ -713,12 +709,7 @@ export function AddQuestionDialog({ workspace }: AddQuestionDialogProps) {
               </div>
             ) : null}
           </div>
-          {error ? (
-            <div className="flex shrink-0 items-start gap-2 rounded-md border border-danger/30 bg-danger/5 px-3 py-2 text-[11.5px] leading-relaxed text-danger">
-              <AlertCircle size={13} className="mt-0.5 shrink-0" />
-              <span>{error}</span>
-            </div>
-          ) : null}
+          {error ? <ErrorBanner message={error} className="shrink-0 bg-danger/5" /> : null}
           </div>
         ) : null}
 
@@ -833,12 +824,7 @@ export function AddQuestionDialog({ workspace }: AddQuestionDialogProps) {
                 </div>
               ) : null}
             </div>
-            {error ? (
-              <div className="flex shrink-0 items-start gap-2 rounded-md border border-danger/30 bg-danger/5 px-3 py-2 text-[11.5px] leading-relaxed text-danger">
-                <AlertCircle size={13} className="mt-0.5 shrink-0" />
-                <span>{error}</span>
-              </div>
-            ) : null}
+            {error ? <ErrorBanner message={error} className="shrink-0 bg-danger/5" /> : null}
             <div className="flex shrink-0 items-center justify-end gap-2 border-t border-line pt-3">
               <Button variant="ghost" size="sm" onClick={closeImageImport} disabled={pdfParsing}>
                 {t("import.cancel")}

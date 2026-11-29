@@ -2,7 +2,6 @@ import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import type { Server } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { DatabaseSync } from "node:sqlite";
 import type { Question, QuestionAsset, WorkspaceData } from "@motive/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "./app.js";
@@ -26,7 +25,7 @@ function png(tag: number): { mediaType: string; data: string } {
 
 async function startApp(dbPath: string): Promise<RunningApp> {
   const uploadsDir = path.join(path.dirname(dbPath), "uploads");
-  const app = createApp({ dbPath, uploadsDir });
+  const { app, deps } = createApp({ dbPath, uploadsDir });
   const server: Server = app.listen(0, "127.0.0.1");
   await new Promise<void>((resolve) => server.once("listening", resolve));
   const address = server.address();
@@ -40,7 +39,7 @@ async function startApp(dbPath: string): Promise<RunningApp> {
         server.close(() => resolve());
         server.closeAllConnections();
       });
-      (app.locals.db as DatabaseSync).close();
+      deps.db.close();
     },
   };
 }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { AlertCircle, Check, Copy, Info, Loader2, RefreshCw } from "lucide-react";
+import { ErrorBanner } from "@/components/shared/error-banner";
 import type { WorkspaceApi } from "@/features/workspace/use-workspace";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -91,10 +92,7 @@ export function MobileCaptureDialog({ workspace }: MobileCaptureDialogProps) {
         ) : null}
 
         {mobileLinkError ? (
-          <div className="flex items-start gap-2 rounded-md border border-danger/30 bg-danger/5 px-3 py-2 text-[11.5px] leading-relaxed text-danger">
-            <AlertCircle size={13} className="mt-0.5 shrink-0" />
-            <span className="min-w-0 flex-1">{mobileLinkError}</span>
-          </div>
+          <ErrorBanner message={mobileLinkError} className="bg-danger/5" />
         ) : null}
 
         {!mobileLinkLoading && preferred ? (

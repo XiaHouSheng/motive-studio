@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  AlertCircle,
   AlertTriangle,
   CheckCircle2,
   ChevronDown,
@@ -19,6 +18,7 @@ import type {
   ProviderTestResult,
 } from "@motive/shared";
 import { Badge } from "@/components/ui/badge";
+import { ErrorBanner } from "@/components/shared/error-banner";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { ChatModelSection } from "./chat-model-selector";
@@ -660,12 +660,7 @@ export function ProviderSettingsForm({
         </div>
       ) : null}
 
-      {error ? (
-        <div className="flex items-start gap-2 rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-[11.5px] text-danger">
-          <AlertCircle size={13} className="mt-0.5 shrink-0" />
-          <span>{error}</span>
-        </div>
-      ) : null}
+      {error ? <ErrorBanner message={error} /> : null}
 
       {notice ? (
         <div className="flex items-start gap-2 rounded-md border border-success/30 bg-success/10 px-3 py-2 text-[11.5px] text-success">

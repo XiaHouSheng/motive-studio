@@ -1,7 +1,6 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "./app.js";
 
@@ -11,7 +10,7 @@ interface RunningApp {
 }
 
 async function startApp(dbPath: string): Promise<RunningApp> {
-  const app = createApp({ dbPath, uploadsDir: path.join(path.dirname(dbPath), "uploads") });
+  const { app, deps } = createApp({ dbPath, uploadsDir: path.join(path.dirname(dbPath), "uploads") });
   const server = app.listen(0, "127.0.0.1");
   await new Promise<void>((resolve) => server.once("listening", resolve));
   const address = server.address();
@@ -27,7 +26,7 @@ async function startApp(dbPath: string): Promise<RunningApp> {
         server.close(() => resolve());
         server.closeAllConnections();
       });
-      (app.locals.db as DatabaseSync).close();
+      deps.db.close();
     },
   };
 }

@@ -19,7 +19,7 @@ interface RunningApp {
 
 async function start(dbPath: string): Promise<RunningApp> {
   const secretsDir = path.join(path.dirname(dbPath), "secrets");
-  const app = createApp({ dbPath, uploadsDir: path.join(path.dirname(dbPath), "uploads") });
+  const { app, deps } = createApp({ dbPath, uploadsDir: path.join(path.dirname(dbPath), "uploads") });
   const server: Server = app.listen(0, "127.0.0.1");
   await new Promise<void>((resolve) => server.once("listening", resolve));
 
@@ -33,7 +33,7 @@ async function start(dbPath: string): Promise<RunningApp> {
     baseUrl: `http://127.0.0.1:${address.port}`,
     dbPath,
     secretsDir,
-    db: app.locals.db as DatabaseSync,
+    db: deps.db,
     close: async () => {
       if (closed) return;
       closed = true;
@@ -41,7 +41,7 @@ async function start(dbPath: string): Promise<RunningApp> {
         server.close(() => resolve());
         server.closeAllConnections();
       });
-      (app.locals.db as DatabaseSync).close();
+      deps.db.close();
     },
   };
 }

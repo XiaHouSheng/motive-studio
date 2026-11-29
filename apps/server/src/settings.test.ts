@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import type { DatabaseSync } from "node:sqlite";
 import type { Express } from "express";
 import type { ProviderSettingsView } from "@motive/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -19,6 +20,7 @@ const CUSTOM = "自定义提示词：所有输出必须使用英文。";
 interface RunningApp {
   baseUrl: string;
   app: Express;
+  db: DatabaseSync;
   close: () => Promise<void>;
 }
 
@@ -36,7 +38,7 @@ async function listen(server: Server): Promise<number> {
 }
 
 async function start(dbPath: string): Promise<RunningApp> {
-  const app = createApp({ dbPath, uploadsDir: path.join(path.dirname(dbPath), "uploads") });
+  const { app, deps } = createApp({ dbPath, uploadsDir: path.join(path.dirname(dbPath), "uploads") });
   const server = app.listen(0, "127.0.0.1");
   const port = await listen(server);
 
@@ -44,6 +46,7 @@ async function start(dbPath: string): Promise<RunningApp> {
   return {
     baseUrl: `http://127.0.0.1:${port}`,
     app,
+    db: deps.db,
     close: async () => {
       if (closed) return;
       closed = true;
@@ -51,7 +54,7 @@ async function start(dbPath: string): Promise<RunningApp> {
         server.close(() => resolve());
         server.closeAllConnections();
       });
-      app.locals.db.close();
+      deps.db.close();
     },
   };
 }
@@ -199,7 +202,7 @@ describe("提示词设置接口", () => {
     expect(restored.body.settings.solution_generation).toBe("");
 
     // 数据库只存覆盖值（恢复默认后应无该键），默认文案始终来自代码
-    const db = running.app.locals.db as {
+    const db = running.db as {
       prepare: (sql: string) => { get: () => { value: string } | undefined };
     };
     const row = db.prepare("SELECT value FROM app_settings WHERE key = 'prompt_config'").get();

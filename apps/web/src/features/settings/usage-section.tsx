@@ -5,6 +5,7 @@ import { api } from "@/lib/api";
 import { useT } from "@/lib/i18n/use-i18n";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ErrorBanner } from "@/components/shared/error-banner";
 
 /** 热力图统计窗口（自然日，约 29 周 ≈ 半年；窗口拉长后格子尺寸与设置页 640px 版心匹配，网格可水平填满） */
 const RANGE_DAYS = 203;
@@ -194,13 +195,15 @@ export function UsageSection() {
 
   if (error) {
     return (
-      <div className="flex items-start gap-2 rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-[11.5px] leading-relaxed text-danger">
-        <BarChart3 size={13} className="mt-0.5 shrink-0" />
-        <span>
-          {t("settings.usage.loadError")}
-          {error ? `：${error}` : ""}
-        </span>
-      </div>
+      <ErrorBanner
+        icon={<BarChart3 size={13} className="mt-0.5 shrink-0" />}
+        message={
+          <>
+            {t("settings.usage.loadError")}
+            {error ? `：${error}` : ""}
+          </>
+        }
+      />
     );
   }
 

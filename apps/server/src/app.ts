@@ -1,5 +1,6 @@
 import express from "express";
-import type { Request, Response } from "express";
+import type { Express, Request, Response } from "express";
+import type { DatabaseSync } from "node:sqlite";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { DB_FILE, UPLOADS_DIR, WEB_DIST, isProduction } from "./config.js";
@@ -52,7 +53,24 @@ export interface CreateAppOptions {
   frpcManager?: FrpcManager;
 }
 
-export function createApp(options: CreateAppOptions = {}) {
+/** createApp 组装的全部服务实例：入口（index/desktop）与测试按需取用，不再经 app.locals 强转 */
+export interface AppDeps {
+  db: DatabaseSync;
+  repository: WorkspaceRepository;
+  settingsStore: ProviderSettingsStore;
+  promptSettingsStore: PromptSettingsStore;
+  uiPreferencesStore: UiPreferencesStore;
+  remoteAccessStore: RemoteAccessStore;
+  assetStore: AssetStore;
+  mobileSessions: MobileSessionStore;
+}
+
+export interface CreatedApp {
+  app: Express;
+  deps: AppDeps;
+}
+
+export function createApp(options: CreateAppOptions = {}): CreatedApp {
   const dbPath = options.dbPath ?? DB_FILE;
   const db = openDatabase(dbPath);
   const repository = new WorkspaceRepository(db);
@@ -123,15 +141,17 @@ export function createApp(options: CreateAppOptions = {}) {
 
   app.use(errorHandler);
 
-  app.locals.db = db;
-  app.locals.repository = repository;
-  app.locals.settingsStore = settingsStore;
-  app.locals.promptSettingsStore = promptSettingsStore;
-  app.locals.uiPreferencesStore = uiPreferencesStore;
-  app.locals.remoteAccessStore = remoteAccessStore;
-  // 暴露给桌面版组装独立的局域网移动监听（共享同一批实例，不重复初始化）
-  app.locals.assetStore = assetStore;
-  app.locals.mobileSessions = mobileSessions;
-
-  return app;
+  return {
+    app,
+    deps: {
+      db,
+      repository,
+      settingsStore,
+      promptSettingsStore,
+      uiPreferencesStore,
+      remoteAccessStore,
+      assetStore,
+      mobileSessions,
+    },
+  };
 }

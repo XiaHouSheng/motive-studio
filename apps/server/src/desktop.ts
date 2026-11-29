@@ -3,13 +3,9 @@ import type { Server } from "node:http";
 import express from "express";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
-import type { DatabaseSync } from "node:sqlite";
 import { createApp } from "./app.js";
 import { errorHandler } from "./middleware/error-handler.js";
 import { createMobileRouter } from "./routes/mobile.js";
-import type { ProviderSettingsStore } from "./services/ai/provider-settings-store.js";
-import type { PromptSettingsStore } from "./services/settings/prompt-settings-store.js";
-import { AssetStore } from "./services/asset-store.js";
 import { getLanAddresses } from "./services/lan.js";
 import { MobileSessionStore } from "./services/mobile-session.js";
 import type { MobileRuntime } from "./services/mobile-runtime.js";
@@ -310,10 +306,11 @@ export async function startDesktopServer(options: DesktopServerOptions): Promise
 
   const manager = new LanListenerManager({
     idleTimeoutMs: options.lanIdleTimeoutMs ?? DEFAULT_LAN_IDLE_TIMEOUT_MS,
-    getSessions: () => app.locals.mobileSessions as MobileSessionStore,
+    // 闭包引用下方 createApp 的 deps（惰性求值：监听启动后才调用）
+    getSessions: () => deps.mobileSessions,
     createLanApp: () => {
       // 独立 Express 实例：仅挂载移动路由，不承载完整 API / 设置 / 密钥 / 备份；
-      // 服务实例与主服务共享（同一进程内复用 app.locals），不重复初始化
+      // 服务实例与主服务共享（createApp 返回的同一批实例），不重复初始化
       const lanApp = express();
       lanApp.disable("x-powered-by");
       lanApp.use((_req: Request, res: Response, next) => {
@@ -325,11 +322,11 @@ export async function startDesktopServer(options: DesktopServerOptions): Promise
       lanApp.use(express.json({ limit: "40mb" }));
       lanApp.use(
         createMobileRouter(
-          app.locals.repository as Parameters<typeof createMobileRouter>[0],
-          app.locals.settingsStore as ProviderSettingsStore,
-          app.locals.mobileSessions as MobileSessionStore,
-          app.locals.assetStore as AssetStore,
-          app.locals.promptSettingsStore as PromptSettingsStore,
+          deps.repository,
+          deps.settingsStore,
+          deps.mobileSessions,
+          deps.assetStore,
+          deps.promptSettingsStore,
           runtime,
         ),
       );
@@ -348,7 +345,7 @@ export async function startDesktopServer(options: DesktopServerOptions): Promise
     getLanPort: () => manager.port,
   };
 
-  const app = createApp({
+  const { app, deps } = createApp({
     dbPath,
     uploadsDir: path.join(dataDir, "uploads"),
     secretsDir: path.join(dataDir, "secrets"),
@@ -358,8 +355,7 @@ export async function startDesktopServer(options: DesktopServerOptions): Promise
 
   /** 监听主服务；仅固定端口的 EADDRINUSE 回退到随机端口，其他错误原样抛出。 */
   const listenWithFallback = async (): Promise<{ server: Server; port: number }> => {
-    const settingsStore = app.locals.settingsStore as ProviderSettingsStore;
-    await settingsStore.restore();
+    await deps.settingsStore.restore();
     let server: Server | undefined;
     try {
       server = app.listen(port, MAIN_HOST);
@@ -395,7 +391,7 @@ export async function startDesktopServer(options: DesktopServerOptions): Promise
   } catch (error) {
     // 启动失败不留下半初始化状态（数据库已打开时先关闭）
     try {
-      (app.locals.db as DatabaseSync).close();
+      deps.db.close();
     } catch {
       // 保留原始失败原因
     }
@@ -442,7 +438,7 @@ export async function startDesktopServer(options: DesktopServerOptions): Promise
     });
     // 7. 确认 HTTP Server 关闭后再关闭 SQLite（AI 流式任务均随请求生命周期中止）
     try {
-      (app.locals.db as DatabaseSync).close();
+      deps.db.close();
     } catch (error) {
       errors.push(error);
     }

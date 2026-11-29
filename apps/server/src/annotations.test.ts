@@ -22,7 +22,7 @@ interface ApiResult<T> {
 }
 
 async function start(dbPath: string): Promise<RunningApp> {
-  const app = createApp({ dbPath, uploadsDir: path.join(path.dirname(dbPath), "uploads") });
+  const { app, deps } = createApp({ dbPath, uploadsDir: path.join(path.dirname(dbPath), "uploads") });
   const server: Server = app.listen(0, "127.0.0.1");
   await new Promise<void>((resolve) => server.once("listening", resolve));
 
@@ -34,8 +34,8 @@ async function start(dbPath: string): Promise<RunningApp> {
   let closed = false;
   return {
     baseUrl: `http://127.0.0.1:${address.port}`,
-    db: app.locals.db as DatabaseSync,
-    repository: app.locals.repository as RunningApp["repository"],
+    db: deps.db,
+    repository: deps.repository,
     close: async () => {
       if (closed) return;
       closed = true;
@@ -43,7 +43,7 @@ async function start(dbPath: string): Promise<RunningApp> {
         server.close(() => resolve());
         server.closeAllConnections();
       });
-      (app.locals.db as DatabaseSync).close();
+      deps.db.close();
     },
   };
 }

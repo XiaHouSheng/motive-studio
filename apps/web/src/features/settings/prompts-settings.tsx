@@ -6,6 +6,7 @@ import { useT } from "@/lib/i18n/use-i18n";
 import { translateApiError } from "@/lib/i18n/errors";
 import type { DictionaryKey } from "@/lib/i18n/zh-CN";
 import { cn } from "@/lib/utils";
+import { ErrorBanner } from "@/components/shared/error-banner";
 
 /** 各 AI 环节：顺序与展示文案统一在此维护 */
 const STAGES: Array<{
@@ -184,11 +185,7 @@ export function PromptsSettings() {
   }
 
   if (loadError) {
-    return (
-      <p className="rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-[12px] text-danger">
-        {loadError}
-      </p>
-    );
+    return <ErrorBanner message={loadError} icon={null} />;
   }
 
   return (
@@ -251,9 +248,7 @@ export function PromptsSettings() {
             </label>
 
             {state.error ? (
-              <p className="rounded-md border border-danger/30 bg-danger/10 px-2.5 py-1.5 text-[11.5px] text-danger">
-                {state.error}
-              </p>
+              <ErrorBanner message={state.error} icon={null} className="px-2.5 py-1.5" />
             ) : null}
 
             <div className="flex flex-wrap items-center gap-2">

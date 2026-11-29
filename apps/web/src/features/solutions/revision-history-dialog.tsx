@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { AlertCircle, History, Loader2, RotateCcw } from "lucide-react";
+import { History, Loader2, RotateCcw } from "lucide-react";
 import type { SolutionRevision, SolutionRevisionCreator } from "@motive/shared";
 import type { WorkspaceApi } from "@/features/workspace/use-workspace";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Markdown } from "@/components/shared/markdown";
+import { ErrorBanner } from "@/components/shared/error-banner";
 import { useI18n } from "@/lib/i18n/use-i18n";
 import type { DictionaryKey } from "@/lib/i18n/zh-CN";
 import { formatTime } from "@/lib/format";
@@ -132,12 +133,7 @@ export function RevisionHistoryDialog({
         </div>
       ) : null}
 
-      {error ? (
-        <div className="mb-3 flex items-start gap-2 rounded-md border border-danger/30 bg-danger/10 px-2.5 py-2 text-[11.5px] text-danger">
-          <AlertCircle size={13} className="mt-0.5 shrink-0" />
-          <span className="leading-relaxed">{error}</span>
-        </div>
-      ) : null}
+      {error ? <ErrorBanner message={error} className="mb-3 px-2.5" /> : null}
 
       {revisionsLoading ? (
         <p className="flex items-center justify-center gap-2 py-10 text-[12px] text-ink-faint">

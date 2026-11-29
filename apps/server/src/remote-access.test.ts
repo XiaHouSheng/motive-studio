@@ -2,7 +2,6 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { Server } from "node:http";
-import type { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "./app.js";
 import { FrpcManager } from "./services/frpc-manager.js";
@@ -13,7 +12,7 @@ interface RunningApp {
 }
 
 async function start(dbPath: string, frpc?: FrpcManager): Promise<RunningApp> {
-  const app = createApp({
+  const { app, deps } = createApp({
     dbPath,
     uploadsDir: path.join(path.dirname(dbPath), "uploads"),
     frpcManager: frpc,
@@ -32,7 +31,7 @@ async function start(dbPath: string, frpc?: FrpcManager): Promise<RunningApp> {
         server.close(() => resolve());
         server.closeAllConnections();
       });
-      (app.locals.db as DatabaseSync).close();
+      deps.db.close();
     },
   };
 }

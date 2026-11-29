@@ -11,10 +11,9 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { Server } from "node:http";
-import type { DatabaseSync } from "node:sqlite";
 import type { CredentialStorageMode, ProviderSettingsView } from "@motive/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createApp } from "../../app.js";
+import { createApp, type AppDeps } from "../../app.js";
 import { openDatabase } from "../../db/client.js";
 import { ProviderSettingsStore } from "../ai/provider-settings-store.js";
 import {
@@ -42,7 +41,7 @@ const PROVIDER = {
 
 interface RunningApp {
   baseUrl: string;
-  app: ReturnType<typeof createApp>;
+  deps: AppDeps;
   close: () => Promise<void>;
 }
 
@@ -64,14 +63,14 @@ async function listen(server: Server): Promise<number> {
 }
 
 async function startApp(dbPath: string): Promise<RunningApp> {
-  const app = createApp({ dbPath, uploadsDir: path.join(path.dirname(dbPath), "uploads") });
+  const { app, deps } = createApp({ dbPath, uploadsDir: path.join(path.dirname(dbPath), "uploads") });
   const server = app.listen(0, "127.0.0.1");
   const port = await listen(server);
 
   let closed = false;
   return {
     baseUrl: `http://127.0.0.1:${port}`,
-    app,
+    deps,
     close: async () => {
       if (closed) return;
       closed = true;
@@ -79,14 +78,14 @@ async function startApp(dbPath: string): Promise<RunningApp> {
         server.close(() => resolve());
         server.closeAllConnections();
       });
-      (app.locals.db as DatabaseSync).close();
+      deps.db.close();
     },
   };
 }
 
 /** 模拟 index.ts 启动时的密钥恢复（测试绕过了 index.ts，需手动触发） */
-async function restoreSettings(app: ReturnType<typeof createApp>): Promise<void> {
-  await (app.locals.settingsStore as ProviderSettingsStore).restore();
+async function restoreSettings(deps: AppDeps): Promise<void> {
+  await deps.settingsStore.restore();
 }
 
 async function getProvider(app: RunningApp): Promise<ProviderSettingsView> {
@@ -283,7 +282,7 @@ describe("凭据持久化 HTTP 闭环", () => {
     for (const content of readAllFiles(secretsDir)) {
       expect(content.includes(API_KEY)).toBe(false);
     }
-    const row = (first.app.locals.db as DatabaseSync)
+    const row = (first.deps.db)
       .prepare("SELECT value FROM app_settings WHERE key = 'provider_config'")
       .get() as { value: string };
     expect(row.value.includes(API_KEY)).toBe(false);
@@ -291,7 +290,7 @@ describe("凭据持久化 HTTP 闭环", () => {
 
     // 2. 重启：同路径重建 app，执行启动恢复后密钥可用
     const second = await startApp(dbPath);
-    await restoreSettings(second.app);
+    await restoreSettings(second.deps);
     const restored = await getProvider(second);
     expect(restored.hasApiKey).toBe(true);
     expect(restored.credentialIssue).toBeNull();
@@ -299,7 +298,7 @@ describe("凭据持久化 HTTP 闭环", () => {
     expect(restored.apiKeyMasked).toBe("sk-••••3210");
     expect(typeof restored.apiKeySavedAt).toBe("number");
     // 内存缓存可供 AI 路由同步读取
-    expect((second.app.locals.settingsStore as ProviderSettingsStore).getApiKey()).toBe(API_KEY);
+    expect((second.deps.settingsStore).getApiKey()).toBe(API_KEY);
 
     // 3. 清除密钥 → 重启后仍为已清除
     const cleared = await putProvider(second, { clearApiKey: true });
@@ -309,7 +308,7 @@ describe("凭据持久化 HTTP 闭环", () => {
     await second.close();
 
     const third = await startApp(dbPath);
-    await restoreSettings(third.app);
+    await restoreSettings(third.deps);
     expect((await getProvider(third)).hasApiKey).toBe(false);
     await third.close();
   });

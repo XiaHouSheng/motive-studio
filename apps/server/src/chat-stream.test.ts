@@ -41,14 +41,14 @@ async function listen(server: Server): Promise<number> {
 }
 
 async function startApp(dbPath: string): Promise<RunningApp> {
-  const app = createApp({ dbPath, uploadsDir: path.join(path.dirname(dbPath), "uploads") });
+  const { app, deps } = createApp({ dbPath, uploadsDir: path.join(path.dirname(dbPath), "uploads") });
   const server = app.listen(0, "127.0.0.1");
   const port = await listen(server);
 
   let closed = false;
   return {
     baseUrl: `http://127.0.0.1:${port}`,
-    db: app.locals.db as DatabaseSync,
+    db: deps.db,
     close: async () => {
       if (closed) return;
       closed = true;
@@ -56,7 +56,7 @@ async function startApp(dbPath: string): Promise<RunningApp> {
         server.close(() => resolve());
         server.closeAllConnections();
       });
-      (app.locals.db as DatabaseSync).close();
+      deps.db.close();
     },
   };
 }

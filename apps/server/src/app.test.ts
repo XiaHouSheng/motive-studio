@@ -2,7 +2,6 @@ import { mkdtempSync, rmSync } from "node:fs";
 import type { Server } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { DatabaseSync } from "node:sqlite";
 import type {
   BackupPayload,
   PaperGroup,
@@ -17,11 +16,11 @@ import type {
   WorkspaceData,
 } from "@motive/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createApp } from "./app.js";
+import { createApp, type AppDeps } from "./app.js";
 
 interface RunningApp {
   baseUrl: string;
-  app: ReturnType<typeof createApp>;
+  deps: AppDeps;
   close: () => Promise<void>;
 }
 
@@ -31,7 +30,7 @@ interface ApiResult<T> {
 }
 
 async function start(dbPath: string): Promise<RunningApp> {
-  const app = createApp({ dbPath, uploadsDir: path.join(path.dirname(dbPath), "uploads") });
+  const { app, deps } = createApp({ dbPath, uploadsDir: path.join(path.dirname(dbPath), "uploads") });
   const server: Server = app.listen(0, "127.0.0.1");
   await new Promise<void>((resolve) => server.once("listening", resolve));
 
@@ -42,7 +41,7 @@ async function start(dbPath: string): Promise<RunningApp> {
 
   let closed = false;
   return {
-    app,
+    deps,
     baseUrl: `http://127.0.0.1:${address.port}`,
     close: async () => {
       if (closed) return;
@@ -51,7 +50,7 @@ async function start(dbPath: string): Promise<RunningApp> {
         server.close(() => resolve());
         server.closeAllConnections();
       });
-      (app.locals.db as DatabaseSync).close();
+      deps.db.close();
     },
   };
 }
@@ -369,7 +368,7 @@ describe("Motive Studio 数据层", () => {
     // 1×1 PNG
     const pngBase64 =
       "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
-    const db = running.app.locals.db as DatabaseSync;
+    const db = running.deps.db;
     const now = Date.now();
     // 直接构造轮次与附图关联（流式生成需要上游模型，数据层测试用 SQL 造数）
     db.exec(`
