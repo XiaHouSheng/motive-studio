@@ -22,6 +22,13 @@ const MAX_HEIGHT_VIEWPORT_RATIO = 0.7;
 
 const diagramPlugin = createMermaidPlugin();
 
+/** 渲染调用序号：mermaid render 的 id 必须全局唯一，否则并发渲染（如 StrictMode
+ * 双调用 effect）会因同名临时元素互相踩踏而间歇性失败 */
+let renderSeq = 0;
+
+/** 外部导入的内容常带 CRLF；mermaid 解析器对 \r 敏感，统一归一为 LF */
+const normalizeMermaidCode = (code: string) => code.replace(/\r\n?/g, "\n");
+
 const cacheKey = (theme: string, code: string) => `${theme}::${code}`;
 const hashKey = (key: string) => {
   let hash = 0;
@@ -123,7 +130,8 @@ export function MermaidView({ code, isIncomplete }: MermaidViewProps) {
 
   useEffect(() => {
     if (isIncomplete) return;
-    const key = cacheKey(theme, code);
+    const normalized = normalizeMermaidCode(code);
+    const key = cacheKey(theme, normalized);
     const cached = svgCache.get(key);
     if (cached) {
       fromCacheRef.current = true;
@@ -142,7 +150,10 @@ export function MermaidView({ code, isIncomplete }: MermaidViewProps) {
           // 与应用正文一致的字体，示意图标签不会显得突兀
           fontFamily: "system-ui, 'Microsoft YaHei', sans-serif",
         });
-        const { svg: rendered } = await instance.render(`mmd-${hashKey(key)}`, code);
+        const { svg: rendered } = await instance.render(
+          `mmd-${hashKey(key)}-${(renderSeq += 1)}`,
+          normalized,
+        );
         if (cancelled) return;
         if (!rendered) throw new Error("mermaid 未返回 SVG");
         rememberCache(key, rendered);
