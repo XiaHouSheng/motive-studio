@@ -11,11 +11,12 @@ import {
   X,
 } from "lucide-react";
 import { formatDay, formatTime } from "@/lib/format";
-import { MAX_CHAT_IMAGES } from "@motive/shared";
+import { MAX_CHAT_IMAGES, replaceStepReferences } from "@motive/shared";
 import { useI18n } from "@/lib/i18n/use-i18n";
 import { cn } from "@/lib/utils";
 import { useUiStore } from "@/stores/ui";
-import type { WorkspaceApi } from "@/features/workspace/use-workspace";
+import { useChatStreamStore } from "@/stores/chat-stream";
+import type { ChatMessage, WorkspaceApi } from "@/features/workspace/use-workspace";
 import {
   ChatImageError,
   attachmentFromStored,
@@ -44,15 +45,62 @@ export function ChatPanel({ workspace, onClose }: ChatPanelProps) {
   const {
     loading,
     activeStep,
-    messages,
-    thinking,
-    streaming,
-    sendFailed,
+    steps,
     providerSupportsVision,
     sendMessage,
     stopGeneration,
     retryFailedSend,
   } = workspace;
+
+  // 流式进行态与发送失败态存于 chat-stream store：token 级更新只重渲染本面板，
+  // 不再牵动整棵工作区树（workspace 对象在流式期间保持引用稳定）
+  const activeStepId = activeStep?.id ?? null;
+  const streaming = useChatStreamStore((state) =>
+    activeStepId ? state.streamingByStep[activeStepId] : undefined,
+  );
+  const sendFailed = useChatStreamStore((state) =>
+    activeStepId ? state.failedSendByStep[activeStepId] : undefined,
+  );
+  const thinking = Boolean(streaming && !streaming.assistantText);
+
+  // 已落库轮次消息（workspace.messages）+ 流式/发送失败气泡
+  const messages = useMemo<ChatMessage[]>(() => {
+    const pairs: ChatMessage[] = [...workspace.messages];
+    if (streaming && activeStepId) {
+      pairs.push({
+        id: `stream-${activeStepId}-user`,
+        role: "user",
+        content: streaming.userMessage,
+        createdAt: streaming.startedAt,
+        tags: [],
+        streaming: true,
+        images: streaming.images,
+      });
+      if (streaming.assistantText) {
+        pairs.push({
+          id: `stream-${activeStepId}-assistant`,
+          role: "assistant",
+          // 流式文本同样清洗（UUID 跨 chunk 时短暂保持原样，完整后即替换）
+          content: replaceStepReferences(streaming.assistantText, steps),
+          createdAt: streaming.startedAt + 1,
+          tags: [],
+          streaming: true,
+        });
+      }
+    }
+    if (sendFailed && activeStepId) {
+      pairs.push({
+        id: `failed-${activeStepId}-user`,
+        role: "user",
+        content: sendFailed.userMessage,
+        createdAt: sendFailed.startedAt,
+        tags: [],
+        failed: true,
+        images: sendFailed.images,
+      });
+    }
+    return pairs.sort((a, b) => a.createdAt - b.createdAt);
+  }, [workspace.messages, streaming, sendFailed, activeStepId, steps]);
   const openSettings = useUiStore((state) => state.openSettings);
   const { t, locale } = useI18n();
   const suggestions = [
